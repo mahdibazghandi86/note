@@ -22,10 +22,20 @@ class SettingsStore(context: Context) {
     private val _themeMode = MutableStateFlow(readThemeMode())
     val themeMode: StateFlow<ThemeMode> = _themeMode.asStateFlow()
 
+    private val _editorTextScale = MutableStateFlow(readEditorTextScale())
+    val editorTextScale: StateFlow<Float> = _editorTextScale.asStateFlow()
+
     fun setThemeMode(mode: ThemeMode) {
         if (_themeMode.value == mode) return
         prefs.edit().putString(KEY_THEME, mode.name).apply()
         _themeMode.value = mode
+    }
+
+    fun setEditorTextScale(scale: Float) {
+        val safe = scale.coerceIn(0.85f, 1.3f)
+        if (_editorTextScale.value == safe) return
+        prefs.edit().putFloat(KEY_EDITOR_TEXT_SCALE, safe).apply()
+        _editorTextScale.value = safe
     }
 
     private fun readThemeMode(): ThemeMode {
@@ -33,8 +43,17 @@ class SettingsStore(context: Context) {
         return ThemeMode.entries.firstOrNull { it.name == stored } ?: ThemeMode.DARK
     }
 
-    private companion object {
-        const val PREFS_NAME = "note_settings"
-        const val KEY_THEME = "theme_mode"
+    private fun readEditorTextScale(): Float {
+        val stored = prefs.getFloat(KEY_EDITOR_TEXT_SCALE, DEFAULT_EDITOR_TEXT_SCALE)
+        return stored.coerceIn(0.85f, 1.3f)
+    }
+
+    companion object {
+        const val SMALL_EDITOR_TEXT_SCALE = 0.9f
+        const val DEFAULT_EDITOR_TEXT_SCALE = 1.0f
+        const val LARGE_EDITOR_TEXT_SCALE = 1.15f
+        private const val PREFS_NAME = "note_settings"
+        private const val KEY_THEME = "theme_mode"
+        private const val KEY_EDITOR_TEXT_SCALE = "editor_text_scale"
     }
 }

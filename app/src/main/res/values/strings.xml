@@ -83,4 +83,40 @@
     <string name="delete_course_body">«%1$s» و همه جزوه‌هایش حذف شود؟ این کار برگشت‌پذیر نیست.</string>
     <string name="delete_note_title">حذف جزوه</string>
     <string name="delete_note_body">«%1$s» حذف شود؟ این کار برگشت‌پذیر نیست.</string>
+
+    <!-- Search -->
+    <string name="search_title">جستجو</string>
+    <string name="search_placeholder">نام درس، جزوه یا کلمه‌ای از متن…</string>
+    <string name="search_clear">پاک کردن جستجو</string>
+    <string name="search_preparing">در حال آماده‌سازی جستجو…</string>
+    <string name="search_searching">در حال جستجو…</string>
+    <string name="search_error_title">جستجو انجام نشد</string>
+    <string name="search_error_body">خواندن جزوه‌ها برای جستجو ممکن نشد. دوباره تلاش کن.</string>
+    <string name="search_hint_title">همهٔ جزوه‌ها را بگرد</string>
+    <string name="search_hint_body">کلمه‌ای بنویس تا در همهٔ درس‌ها و جزوه‌ها بگردیم. جستجو کاملاً روی گوشی خودت است.</string>
+    <string name="search_no_result_title">چیزی پیدا نشد</string>
+    <string name="search_no_result_body">برای «%1$s» نتیجه‌ای نبود. کلمهٔ دیگری را امتحان کن.</string>
+    <string name="search_summary">%1$s نتیجه در %2$s درس</string>
+    <string name="search_course_count">%1$s جزوه</string>
+    <string name="action_retry">تلاش دوباره</string>
+    <string name="load_error_title">بارگذاری انجام نشد</string>
+    <string name="load_error_body">خواندن فایل‌های این اپ ممکن نشد. دوباره تلاش کن.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_eyebrow">ظاهر و متن</string>
+    <string name="settings_theme_section">تم</string>
+    <string name="settings_theme_dark_hint">تیره با پالت گیت‌هاب (پیش‌فرض)</string>
+    <string name="settings_theme_light_hint">روشن برای محیط پرنور</string>
+    <string name="settings_theme_system_hint">هماهنگ با تنظیم گوشی</string>
+    <string name="settings_editor_section">اندازهٔ متن ویرایشگر</string>
+    <string name="settings_editor_preview_sample">نمونهٔ متن جزوه: تابع f(x) و رابطهٔ a² + b² = c² این‌طور دیده می‌شوند.</string>
+    <string name="settings_text_small">کم</string>
+    <string name="settings_text_medium">متوسط</string>
+    <string name="settings_text_large">زیاد</string>
+    <string name="settings_about_title">درباره</string>
+    <string name="settings_about_body">کاملاً آفلاین؛ بدون اینترنت، حساب کاربری یا سرویس آنلاین.</string>
+    <string name="settings_version">نسخه %1$s</string>
+    <string name="settings_offline_badge">آفلاین</string>
+    <string name="settings_licenses">کتابخانه‌ها: Enriched Markdown و RaTeX (MIT)، SQLite (مالکیت عمومی)</string>
 </resources>

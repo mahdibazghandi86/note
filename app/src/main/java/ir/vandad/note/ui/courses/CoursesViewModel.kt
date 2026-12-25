@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 data class CoursesUiState(
     val loading: Boolean = true,
     val courses: List<Course> = emptyList(),
+    val loadError: Boolean = false,
 )
 
 class CoursesViewModel(private val vault: VaultStore) : ViewModel() {
@@ -33,25 +34,43 @@ class CoursesViewModel(private val vault: VaultStore) : ViewModel() {
     fun refresh() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            val courses = runCatching { vault.listCourses() }.getOrDefault(emptyList())
-            _uiState.value = CoursesUiState(loading = false, courses = courses)
+            if (_uiState.value.courses.isEmpty()) {
+                _uiState.value = _uiState.value.copy(loading = true, loadError = false)
+            }
+            runCatching { vault.listCourses() }.fold(
+                onSuccess = { courses ->
+                    _uiState.value = CoursesUiState(loading = false, courses = courses, loadError = false)
+                },
+                onFailure = {
+                    _uiState.value = _uiState.value.copy(loading = false, loadError = true)
+                },
+            )
         }
     }
 
     fun createCourse(name: String, color: CourseColor) {
         viewModelScope.launch {
             runCatching { vault.createCourse(name, color) }
-            val courses = runCatching { vault.listCourses() }.getOrDefault(_uiState.value.courses)
-            _uiState.value = CoursesUiState(loading = false, courses = courses)
+            reloadAfterChange()
         }
     }
 
     fun deleteCourse(course: Course) {
         viewModelScope.launch {
             runCatching { vault.deleteCourse(course.id) }
-            val courses = runCatching { vault.listCourses() }.getOrDefault(_uiState.value.courses)
-            _uiState.value = CoursesUiState(loading = false, courses = courses)
+            reloadAfterChange()
         }
+    }
+
+    private suspend fun reloadAfterChange() {
+        runCatching { vault.listCourses() }.fold(
+            onSuccess = { courses ->
+                _uiState.value = CoursesUiState(loading = false, courses = courses, loadError = false)
+            },
+            onFailure = {
+                _uiState.value = _uiState.value.copy(loading = false, loadError = true)
+            },
+        )
     }
 
     companion object {

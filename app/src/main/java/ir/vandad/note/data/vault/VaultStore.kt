@@ -145,6 +145,38 @@ class VaultStore(private val root: File) {
         file.isFile && file.delete()
     }
 
+    /**
+     * Reads every note of every course for rebuilding the derived search index.
+     * Markdown files stay the source of truth; the index can always be rebuilt from these.
+     */
+    suspend fun allNotes(): List<VaultNoteEntry> = locked {
+        courseDirectories().flatMap { dir ->
+            val json = runCatching {
+                JSONObject(File(dir, COURSE_FILE).readText(Charsets.UTF_8))
+            }.getOrNull()
+            val courseName = json?.optString("name")?.takeIf { it.isNotBlank() } ?: dir.name
+            val courseColor = CourseColor.fromKey(json?.optString("color"))
+            val files = notesDir(dir).listFiles { file ->
+                file.isFile && file.name.endsWith(VaultNames.NOTE_EXTENSION)
+            }?.toList().orEmpty()
+            files.mapNotNull { file ->
+                runCatching {
+                    val (meta, body) = Frontmatter.split(file.readText(Charsets.UTF_8))
+                    val fallbackTime = file.lastModified()
+                    VaultNoteEntry(
+                        courseId = dir.name,
+                        courseName = courseName,
+                        courseColor = courseColor,
+                        noteId = file.name,
+                        title = VaultNames.titleFromNoteFile(file.name),
+                        body = body,
+                        updatedAt = meta?.updatedAt ?: fallbackTime,
+                    )
+                }.getOrNull()
+            }
+        }
+    }
+
     /** Returns the assets folder of a course, creating it when it is missing. */
     suspend fun assetsDirectory(courseId: String): File? = locked {
         val dir = findCourseDirectory(courseId) ?: return@locked null

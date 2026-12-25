@@ -20,6 +20,7 @@ data class CourseUiState(
     val loading: Boolean = true,
     val course: Course? = null,
     val notes: List<NoteSummary> = emptyList(),
+    val loadError: Boolean = false,
 )
 
 class CourseViewModel(
@@ -63,13 +64,24 @@ class CourseViewModel(
     }
 
     private suspend fun load() {
-        val course = runCatching { vault.listCourses().firstOrNull { it.id == courseId } }.getOrNull()
-        val notes = if (course == null) {
-            emptyList()
-        } else {
-            runCatching { vault.listNotes(courseId) }.getOrDefault(emptyList())
+        val coursesResult = runCatching { vault.listCourses() }
+        if (coursesResult.isFailure) {
+            _uiState.value = _uiState.value.copy(loading = false, loadError = true)
+            return
         }
-        _uiState.value = CourseUiState(loading = false, course = course, notes = notes)
+        val course = coursesResult.getOrNull()?.firstOrNull { it.id == courseId }
+        if (course == null) {
+            _uiState.value = CourseUiState(loading = false, course = null, notes = emptyList(), loadError = false)
+            return
+        }
+        runCatching { vault.listNotes(courseId) }.fold(
+            onSuccess = { notes ->
+                _uiState.value = CourseUiState(loading = false, course = course, notes = notes, loadError = false)
+            },
+            onFailure = {
+                _uiState.value = _uiState.value.copy(loading = false, course = course, loadError = true)
+            },
+        )
     }
 
     companion object {

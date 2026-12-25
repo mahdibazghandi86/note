@@ -54,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +66,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -73,12 +76,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ir.vandad.note.NoteApplication
 import ir.vandad.note.R
 import ir.vandad.note.ui.theme.NoteTheme
 import ir.vandad.note.util.formatDateTime
@@ -95,6 +100,8 @@ fun EditorRoute(
         factory = EditorViewModel.factory(courseId, noteId),
     )
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val app = LocalContext.current.applicationContext as NoteApplication
+    val editorTextScale by app.settings.editorTextScale.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Save when the app goes to background and when the screen is closed.
@@ -114,6 +121,7 @@ fun EditorRoute(
         onBack = onBack,
         onTextChange = viewModel::onTextChange,
         onSave = viewModel::saveNow,
+        editorTextScale = editorTextScale,
     )
 }
 
@@ -126,8 +134,10 @@ fun EditorScreen(
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     initialMode: EditorMode = EditorMode.LIVE,
+    editorTextScale: Float = 1f,
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val density = LocalDensity.current
     val colors = NoteTheme.colors
     var editorValue by remember(state.title) { mutableStateOf<TextFieldValue?>(null) }
     var mode by remember(state.title) { mutableStateOf(initialMode) }
@@ -311,22 +321,29 @@ fun EditorScreen(
                             editorValue = newValue
                             onTextChange(newValue.text)
                         }
-                        when (mode) {
-                            EditorMode.LIVE -> ObsidianEditor(
-                                value = value,
-                                onValueChange = onEditorChange,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = placeholder,
-                                focusRequest = focusRequest,
-                            )
+                        CompositionLocalProvider(
+                            LocalDensity provides Density(
+                                density = density.density,
+                                fontScale = density.fontScale * editorTextScale,
+                            ),
+                        ) {
+                            when (mode) {
+                                EditorMode.LIVE -> ObsidianEditor(
+                                    value = value,
+                                    onValueChange = onEditorChange,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = placeholder,
+                                    focusRequest = focusRequest,
+                                )
 
-                            EditorMode.SOURCE -> MarkdownSourceEditor(
-                                value = value,
-                                onValueChange = onEditorChange,
-                                modifier = Modifier.fillMaxWidth(),
-                                placeholder = placeholder,
-                                focusRequest = focusRequest,
-                            )
+                                EditorMode.SOURCE -> MarkdownSourceEditor(
+                                    value = value,
+                                    onValueChange = onEditorChange,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    placeholder = placeholder,
+                                    focusRequest = focusRequest,
+                                )
+                            }
                         }
                         Spacer(Modifier.height(28.dp))
                     }

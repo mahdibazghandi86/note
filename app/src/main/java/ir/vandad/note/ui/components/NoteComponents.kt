@@ -25,8 +25,11 @@ import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -53,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -134,7 +138,7 @@ fun BrandMark(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.MenuBook,
+                imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                 contentDescription = null,
                 tint = colorScheme.primary,
                 modifier = Modifier.size(19.dp),
@@ -165,6 +169,8 @@ fun NoteTopBar(
     themeMode: ThemeMode,
     onThemeChange: (ThemeMode) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSearch: (() -> Unit)? = null,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -179,6 +185,24 @@ fun NoteTopBar(
         modifier = modifier,
         title = { BrandMark() },
         actions = {
+            if (onOpenSearch != null) {
+                IconButton(onClick = onOpenSearch, modifier = Modifier.testTag("open-search")) {
+                    Icon(
+                        imageVector = Icons.Rounded.Search,
+                        contentDescription = stringResource(R.string.search_title),
+                        tint = colors.muted,
+                    )
+                }
+            }
+            if (onOpenSettings != null) {
+                IconButton(onClick = onOpenSettings, modifier = Modifier.testTag("open-settings")) {
+                    Icon(
+                        imageVector = Icons.Rounded.Settings,
+                        contentDescription = stringResource(R.string.settings_title),
+                        tint = colors.muted,
+                    )
+                }
+            }
             Box {
                 IconButton(onClick = { menuExpanded = true }) {
                     Icon(
@@ -394,6 +418,72 @@ fun EmptyState(
             ),
             contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
             elevation = null,
+            modifier = Modifier.heightIn(min = 52.dp),
+        ) {
+            Text(
+                text = actionLabel,
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            )
+        }
+    }
+}
+
+/** Error state with a clear retry button. Used when local files or the index cannot be read. */
+@Composable
+fun ErrorState(
+    title: String,
+    body: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val colors = NoteTheme.colors
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 26.dp, vertical = 32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(96.dp)
+                .clip(CircleShape)
+                .background(colorScheme.error.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ErrorOutline,
+                contentDescription = null,
+                tint = colorScheme.error,
+                modifier = Modifier.size(44.dp),
+            )
+        }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = body,
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.muted,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(22.dp))
+        Button(
+            onClick = onAction,
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colorScheme.primary,
+                contentColor = colorScheme.onPrimary,
+            ),
+            elevation = null,
+            contentPadding = PaddingValues(horizontal = 26.dp, vertical = 14.dp),
             modifier = Modifier.heightIn(min = 52.dp),
         ) {
             Text(

@@ -10,10 +10,14 @@ import androidx.navigation.navArgument
 import ir.vandad.note.ui.course.CourseRoute
 import ir.vandad.note.ui.courses.CoursesRoute
 import ir.vandad.note.ui.editor.EditorRoute
+import ir.vandad.note.ui.search.SearchRoute
+import ir.vandad.note.ui.settings.SettingsRoute
 
 const val COURSES_ROUTE = "courses"
 const val COURSE_ROUTE = "course/{courseId}"
 const val EDITOR_ROUTE = "editor/{courseId}/{noteId}"
+const val SEARCH_ROUTE = "search"
+const val SETTINGS_ROUTE = "settings"
 
 fun courseRoute(courseId: String): String = "course/${Uri.encode(courseId)}"
 
@@ -31,6 +35,8 @@ fun NoteApp() {
         composable(COURSES_ROUTE) {
             CoursesRoute(
                 onOpenCourse = { course -> navController.navigate(courseRoute(course.id)) },
+                onOpenSearch = { navController.navigate(SEARCH_ROUTE) },
+                onOpenSettings = { navController.navigate(SETTINGS_ROUTE) },
             )
         }
         composable(
@@ -58,6 +64,17 @@ fun NoteApp() {
                 noteId = noteId,
                 onBack = { navController.popBackStack() },
             )
+        }
+        composable(SEARCH_ROUTE) {
+            SearchRoute(
+                onBack = { navController.popBackStack() },
+                onOpenNote = { courseId, noteId ->
+                    navController.navigate(editorRoute(courseId, noteId))
+                },
+            )
+        }
+        composable(SETTINGS_ROUTE) {
+            SettingsRoute(onBack = { navController.popBackStack() })
         }
     }
 }

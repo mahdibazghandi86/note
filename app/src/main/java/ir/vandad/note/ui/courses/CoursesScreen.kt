@@ -64,6 +64,7 @@ import ir.vandad.note.data.vault.Course
 import ir.vandad.note.data.vault.CourseColor
 import ir.vandad.note.ui.components.ConfirmDeleteDialog
 import ir.vandad.note.ui.components.EmptyState
+import ir.vandad.note.ui.components.ErrorState
 import ir.vandad.note.ui.components.MonogramTile
 import ir.vandad.note.ui.components.NoteTopBar
 import ir.vandad.note.ui.components.NotebookArt
@@ -74,7 +75,11 @@ import ir.vandad.note.util.formatRelativeDate
 import ir.vandad.note.util.persianCount
 
 @Composable
-fun CoursesRoute(onOpenCourse: (Course) -> Unit) {
+fun CoursesRoute(
+    onOpenCourse: (Course) -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+) {
     val app = LocalContext.current.applicationContext as NoteApplication
     val viewModel: CoursesViewModel = viewModel(factory = CoursesViewModel.Factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -97,6 +102,9 @@ fun CoursesRoute(onOpenCourse: (Course) -> Unit) {
         onCreateCourse = viewModel::createCourse,
         onDeleteCourse = viewModel::deleteCourse,
         onOpenCourse = onOpenCourse,
+        onOpenSearch = onOpenSearch,
+        onOpenSettings = onOpenSettings,
+        onRetry = viewModel::refresh,
     )
 }
 
@@ -109,6 +117,9 @@ fun CoursesScreen(
     onDeleteCourse: (Course) -> Unit,
     onOpenCourse: (Course) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSearch: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    onRetry: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     var showNewCourse by rememberSaveable { mutableStateOf(false) }
@@ -121,6 +132,8 @@ fun CoursesScreen(
             NoteTopBar(
                 themeMode = themeMode,
                 onThemeChange = onThemeChange,
+                onOpenSearch = onOpenSearch,
+                onOpenSettings = onOpenSettings,
             )
         },
         floatingActionButton = {
@@ -171,6 +184,15 @@ fun CoursesScreen(
                             modifier = Modifier.size(28.dp),
                         )
                     }
+                }
+
+                state.loadError && state.courses.isEmpty() -> item(key = "error") {
+                    ErrorState(
+                        title = stringResource(R.string.load_error_title),
+                        body = stringResource(R.string.load_error_body),
+                        actionLabel = stringResource(R.string.action_retry),
+                        onAction = onRetry,
+                    )
                 }
 
                 state.courses.isEmpty() -> item(key = "empty") {

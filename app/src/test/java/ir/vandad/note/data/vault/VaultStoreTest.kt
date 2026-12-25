@@ -253,6 +253,27 @@ class VaultStoreTest {
     }
 
     @Test
+    fun allNotesReturnsEveryNoteWithItsCourse() = runTest {
+        val math = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        vault.createCourse("فیزیک ۲", CourseColor.GREEN, now = 1_000L)
+        val derivative = vault.createNote(math.id, "مشتق", now = 2_000L)
+        val integral = vault.createNote(math.id, "انتگرال", now = 3_000L)
+        vault.writeNote(math.id, derivative.id, "متن مشتق", now = 4_000L)
+        vault.writeNote(math.id, integral.id, "متن انتگرال", now = 5_000L)
+
+        val all = vault.allNotes()
+        assertEquals(2, all.size)
+        val first = all.first { it.noteId == derivative.id }
+        assertEquals(math.id, first.courseId)
+        assertEquals("ریاضی ۱", first.courseName)
+        assertEquals(CourseColor.BLUE, first.courseColor)
+        assertEquals("مشتق", first.title)
+        assertEquals("متن مشتق", first.body)
+        assertEquals(4_000L, first.updatedAt)
+        assertTrue(all.any { it.noteId == integral.id && it.body == "متن انتگرال" })
+    }
+
+    @Test
     fun emptyCourseNameIsRejected() = runTest {
         var failed = false
         try {

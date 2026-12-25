@@ -13,8 +13,8 @@ android {
         applicationId = "ir.vandad.note"
         minSdk = 26
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -61,6 +61,12 @@ kotlin {
     }
 }
 
+// Unit tests run on the computer, so use the JVM bundled SQLite there instead of the Android AAR.
+configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+    exclude(group = "androidx.sqlite", module = "sqlite-bundled-android")
+    exclude(group = "androidx.sqlite", module = "sqlite-android")
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.02.01"))
     implementation("androidx.core:core-ktx:1.16.0")
@@ -83,6 +89,9 @@ dependencies {
     implementation("com.swmansion.enriched.markdown:compose:0.3.0")
     implementation("com.swmansion.enriched.markdown:math:0.3.0")
 
+    // SQLite with FTS5, bundled in the APK so search works on every supported Android version.
+    implementation("androidx.sqlite:sqlite-bundled:2.6.2")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
@@ -90,4 +99,7 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.compose.ui:ui-test-junit4")
+    // The JVM build of the bundled SQLite lets unit tests use FTS5 on the computer.
+    testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.6.2")
+    testImplementation("androidx.sqlite:sqlite-jvm:2.6.2")
 }

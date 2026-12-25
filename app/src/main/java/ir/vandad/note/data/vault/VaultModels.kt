@@ -42,3 +42,14 @@ data class Note(
     val createdAt: Long,
     val updatedAt: Long,
 )
+
+/** A note with its course information, used to build the local search index. */
+data class VaultNoteEntry(
+    val courseId: String,
+    val courseName: String,
+    val courseColor: CourseColor,
+    val noteId: String,
+    val title: String,
+    val body: String,
+    val updatedAt: Long,
+)

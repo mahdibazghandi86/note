@@ -64,6 +64,7 @@ import ir.vandad.note.data.vault.Course
 import ir.vandad.note.data.vault.NoteSummary
 import ir.vandad.note.ui.components.ConfirmDeleteDialog
 import ir.vandad.note.ui.components.EmptyState
+import ir.vandad.note.ui.components.ErrorState
 import ir.vandad.note.ui.components.MonogramTile
 import ir.vandad.note.ui.components.NotebookArt
 import ir.vandad.note.ui.theme.NoteTheme
@@ -102,6 +103,7 @@ fun CourseRoute(
         onDeleteNote = viewModel::deleteNote,
         onDeleteCourse = { viewModel.deleteCourse(onDeleted = onBack) },
         onOpenNote = onOpenNote,
+        onRetry = viewModel::refresh,
     )
 }
 
@@ -115,6 +117,7 @@ fun CourseScreen(
     onDeleteCourse: () -> Unit,
     onOpenNote: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onRetry: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -237,6 +240,15 @@ fun CourseScreen(
                             modifier = Modifier.size(28.dp),
                         )
                     }
+                }
+
+                state.loadError -> item(key = "error") {
+                    ErrorState(
+                        title = stringResource(R.string.load_error_title),
+                        body = stringResource(R.string.load_error_body),
+                        actionLabel = stringResource(R.string.action_retry),
+                        onAction = onRetry,
+                    )
                 }
 
                 course == null -> item(key = "missing") {
