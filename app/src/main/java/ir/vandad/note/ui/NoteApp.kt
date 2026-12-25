@@ -10,12 +10,14 @@ import androidx.navigation.navArgument
 import ir.vandad.note.ui.course.CourseRoute
 import ir.vandad.note.ui.courses.CoursesRoute
 import ir.vandad.note.ui.editor.EditorRoute
+import ir.vandad.note.ui.export.ExportRoute
 import ir.vandad.note.ui.search.SearchRoute
 import ir.vandad.note.ui.settings.SettingsRoute
 
 const val COURSES_ROUTE = "courses"
 const val COURSE_ROUTE = "course/{courseId}"
 const val EDITOR_ROUTE = "editor/{courseId}/{noteId}"
+const val EXPORT_ROUTE = "export/{courseId}"
 const val SEARCH_ROUTE = "search"
 const val SETTINGS_ROUTE = "settings"
 
@@ -23,6 +25,8 @@ fun courseRoute(courseId: String): String = "course/${Uri.encode(courseId)}"
 
 fun editorRoute(courseId: String, noteId: String): String =
     "editor/${Uri.encode(courseId)}/${Uri.encode(noteId)}"
+
+fun exportRoute(courseId: String): String = "export/${Uri.encode(courseId)}"
 
 @Composable
 fun NoteApp() {
@@ -48,6 +52,7 @@ fun NoteApp() {
                 courseId = courseId,
                 onBack = { navController.popBackStack() },
                 onOpenNote = { noteId -> navController.navigate(editorRoute(courseId, noteId)) },
+                onOpenExport = { navController.navigate(exportRoute(courseId)) },
             )
         }
         composable(
@@ -62,6 +67,16 @@ fun NoteApp() {
             EditorRoute(
                 courseId = courseId,
                 noteId = noteId,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable(
+            route = EXPORT_ROUTE,
+            arguments = listOf(navArgument("courseId") { type = NavType.StringType }),
+        ) { entry ->
+            val courseId = entry.arguments?.getString("courseId").orEmpty()
+            ExportRoute(
+                courseId = courseId,
                 onBack = { navController.popBackStack() },
             )
         }

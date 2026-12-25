@@ -205,4 +205,36 @@
     <string name="voice_retry">تلاش دوباره</string>
     <string name="voice_busy_saving">در حال ذخیرهٔ ویس…</string>
     <string name="voice_save_error">ذخیرهٔ ویس در جزوه ممکن نشد. دوباره تلاش کن.</string>
+
+    <!-- Export (PDF and Word) -->
+    <string name="export_title">خروجی PDF و Word</string>
+    <string name="export_menu">خروجی PDF / Word</string>
+    <string name="export_select_heading">جزوه‌های خروجی را انتخاب کن</string>
+    <string name="export_select_body">یک یا چند جزوه را انتخاب کن و خروجی PDF یا Word بگیر. همه‌چیز روی همین گوشی ساخته می‌شود.</string>
+    <string name="export_select_all">انتخاب همه</string>
+    <string name="export_selected_count">%1$s از %2$s جزوه انتخاب شده</string>
+    <string name="export_no_notes_title">این درس جزوه‌ای ندارد</string>
+    <string name="export_no_notes_body">اول یک جزوه بنویس، بعد از همین‌جا خروجی بگیر.</string>
+    <string name="export_format_section">قالب خروجی</string>
+    <string name="export_format_pdf">PDF</string>
+    <string name="export_format_pdf_hint">صفحه‌آرایی ثابت</string>
+    <string name="export_format_docx">Word</string>
+    <string name="export_format_docx_hint">DOCX قابل ویرایش</string>
+    <string name="export_create_pdf">ساخت PDF</string>
+    <string name="export_create_docx">ساخت Word</string>
+    <string name="export_creating">در حال ساخت…</string>
+    <string name="export_failed">ساخت خروجی انجام نشد. دوباره تلاش کن.</string>
+    <string name="export_privacy">بدون اینترنت؛ فایل فقط روی همین گوشی ساخته می‌شود.</string>
+    <string name="export_success_title">خروجی با موفقیت ساخته شد</string>
+    <string name="export_success_body">فایل آماده است؛ می‌توانی با برنامه‌های گوشی به اشتراک بگذاری یا در حافظه ذخیره کنی.</string>
+    <string name="export_share">اشتراک‌گذاری فایل</string>
+    <string name="export_share_title">اشتراک‌گذاری خروجی</string>
+    <string name="export_share_failed">اشتراک‌گذاری ممکن نشد.</string>
+    <string name="export_save">ذخیره در حافظه</string>
+    <string name="export_saved">فایل ذخیره شد.</string>
+    <string name="export_save_failed">ذخیرهٔ فایل انجام نشد.</string>
+    <string name="export_again">ساخت خروجی دیگر</string>
+    <string name="export_meta">%1$s · %2$s جزوه · %3$s</string>
+    <string name="export_font_note">فونت وزیرمتن داخل فایل جاسازی شده است.</string>
+    <string name="export_file_missing">فایل خروجی پیدا نشد.</string>
 </resources>

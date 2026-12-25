@@ -13,8 +13,8 @@ android {
         applicationId = "ir.vandad.note"
         minSdk = 26
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.6.0"
+        versionCode = 7
+        versionName = "0.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -62,9 +62,13 @@ kotlin {
 }
 
 // Unit tests run on the computer, so use the JVM bundled SQLite there instead of the Android AAR.
-configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+configurations.matching {
+    it.name.endsWith("UnitTestRuntimeClasspath") || it.name.endsWith("UnitTestCompileClasspath")
+}.configureEach {
     exclude(group = "androidx.sqlite", module = "sqlite-bundled-android")
     exclude(group = "androidx.sqlite", module = "sqlite-android")
+    // Unit tests use the pure Kotlin/JVM PdfKmp backend on the computer; the APK uses the Android backend.
+    exclude(group = "io.github.conamobiledev", module = "pdfkmp-android")
 }
 
 dependencies {
@@ -88,6 +92,8 @@ dependencies {
     // Native markdown renderer and the RaTeX math engine (offline, no WebView).
     implementation("com.swmansion.enriched.markdown:compose:0.3.0")
     implementation("com.swmansion.enriched.markdown:math:0.3.0")
+    // RaTeX is already a runtime dependency of enriched-markdown math; expose it for PDF formulas.
+    implementation("io.github.erweixin:ratex-android:0.1.14")
 
     // SQLite with FTS5, bundled in the APK so search works on every supported Android version.
     implementation("androidx.sqlite:sqlite-bundled:2.6.2")
@@ -102,6 +108,10 @@ dependencies {
     // Local voice playback from the course assets folder. No network use.
     implementation("androidx.media3:media3-exoplayer:1.9.0")
 
+    // Offline PDF generation (vector PDF with custom Vazirmatn font). No network use.
+    implementation("io.github.conamobiledev:pdfkmp-android:1.3.2")
+    implementation("androidx.startup:startup-runtime:1.2.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 
@@ -112,4 +122,10 @@ dependencies {
     // The JVM build of the bundled SQLite lets unit tests use FTS5 on the computer.
     testImplementation("androidx.sqlite:sqlite-bundled-jvm:2.6.2")
     testImplementation("androidx.sqlite:sqlite-jvm:2.6.2")
+    // Test-only JVM PdfKmp backend (pure Kotlin writer, real PDF bytes on the computer)
+    // and PDFBox to render generated PDF pages for inspection.
+    testImplementation("io.github.conamobiledev:pdfkmp-jvm:1.3.2")
+    testImplementation("org.apache.pdfbox:pdfbox:3.0.8")
+    // Test-only OOXML reader to confirm Word can open the generated DOCX packages.
+    testImplementation("org.apache.poi:poi-ooxml:5.4.1")
 }

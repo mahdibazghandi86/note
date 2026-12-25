@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -50,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -79,6 +81,7 @@ fun CourseRoute(
     courseId: String,
     onBack: () -> Unit,
     onOpenNote: (String) -> Unit,
+    onOpenExport: () -> Unit = {},
 ) {
     val viewModel: CourseViewModel = viewModel(
         key = "course_$courseId",
@@ -104,6 +107,7 @@ fun CourseRoute(
         onDeleteCourse = { viewModel.deleteCourse(onDeleted = onBack) },
         onOpenNote = onOpenNote,
         onRetry = viewModel::refresh,
+        onOpenExport = onOpenExport,
     )
 }
 
@@ -118,6 +122,7 @@ fun CourseScreen(
     onOpenNote: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRetry: () -> Unit = {},
+    onOpenExport: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -167,6 +172,25 @@ fun CourseScreen(
                                 containerColor = colorScheme.surfaceContainerHigh,
                                 shape = RoundedCornerShape(16.dp),
                             ) {
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = stringResource(R.string.export_menu),
+                                            color = colorScheme.onSurface,
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.FileDownload,
+                                            contentDescription = null,
+                                            tint = colors.muted,
+                                        )
+                                    },
+                                    onClick = {
+                                        courseMenuExpanded = false
+                                        onOpenExport()
+                                    },
+                                )
                                 DropdownMenuItem(
                                     text = {
                                         Text(
@@ -263,6 +287,36 @@ fun CourseScreen(
 
                 else -> {
                     item(key = "banner") { CourseBanner(course) }
+                    item(key = "export") {
+                        Surface(
+                            onClick = onOpenExport,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("course-export"),
+                            shape = RoundedCornerShape(14.dp),
+                            color = accent.copy(alpha = 0.08f),
+                            border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FileDownload,
+                                    contentDescription = null,
+                                    tint = accent,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.export_menu),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
                     if (state.notes.isEmpty()) {
                         item(key = "empty") {
                             EmptyState(
