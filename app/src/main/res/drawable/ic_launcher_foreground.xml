@@ -3,20 +3,20 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Notebook cover in GitHub blue, spine and text lines in GitHub green -->
+    <!-- Pure white notebook mark on the neutral adaptive background -->
     <path
-        android:strokeColor="#58A6FF"
+        android:strokeColor="#FFFFFFFF"
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M42,28 H66 A9,9 0 0 1 75,37 V71 A9,9 0 0 1 66,80 H42 A9,9 0 0 1 33,71 V37 A9,9 0 0 1 42,28 Z" />
     <path
-        android:strokeColor="#3FB950"
+        android:strokeColor="#FFFFFFFF"
         android:strokeWidth="5"
         android:strokeLineCap="round"
         android:pathData="M44,30 V78" />
     <path
-        android:strokeColor="#58A6FF"
+        android:strokeColor="#FFFFFFFF"
         android:strokeWidth="4"
         android:strokeLineCap="round"
         android:pathData="M53,43 H67 M53,53 H67 M53,63 H61" />

@@ -1,4 +1,5 @@
 <resources>
-    <color name="ic_launcher_background">#0D1117</color>
+    <!-- Neutral dark for the launcher icon only; the app palette is unchanged. -->
+    <color name="ic_launcher_background">#171717</color>
     <color name="note_background">#0D1117</color>
 </resources>

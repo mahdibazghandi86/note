@@ -53,11 +53,14 @@ class EditorScreenshotTest {
         )
         composeRule.setContent {
             NoteTheme(mode = ThemeMode.DARK) {
+                // Robolectric runs on the computer and cannot load the Android native
+                // markdown/math libraries, so this JVM screenshot shows the source mode.
                 EditorScreen(
                     state = state,
                     onBack = {},
                     onTextChange = {},
                     onSave = {},
+                    initialMode = EditorMode.SOURCE,
                 )
             }
         }

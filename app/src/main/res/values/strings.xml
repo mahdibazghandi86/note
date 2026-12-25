@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">نوت</string>
+    <string name="launcher_name" translatable="false">Note</string>
 
     <!-- Courses -->
     <string name="courses_eyebrow">دفتر دانشگاهی</string>
@@ -53,6 +54,16 @@
     <string name="fmt_code">کد</string>
     <string name="fmt_formula">فرمول</string>
     <string name="fmt_table">جدول</string>
+    <string name="editor_edit_block">ویرایش این بخش</string>
+    <string name="editor_mode_source">حالت منبع</string>
+    <string name="editor_mode_live">پیش‌نمایش زنده</string>
+    <string name="editor_search">جستجو در جزوه</string>
+    <string name="editor_search_placeholder">جستجو در این جزوه…</string>
+    <string name="editor_search_count">%1$s از %2$s</string>
+    <string name="editor_search_none">پیدا نشد</string>
+    <string name="editor_search_prev">نتیجهٔ قبلی</string>
+    <string name="editor_search_next">نتیجهٔ بعدی</string>
+    <string name="editor_search_close">بستن جستجو</string>
 
     <!-- Common -->
     <string name="action_back">بازگشت</string>

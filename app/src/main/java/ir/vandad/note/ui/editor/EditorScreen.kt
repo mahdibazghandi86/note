@@ -20,18 +20,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.FormatBold
 import androidx.compose.material.icons.rounded.FormatItalic
-import androidx.compose.material.icons.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Functions
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,16 +56,21 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,6 +82,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.vandad.note.R
 import ir.vandad.note.ui.theme.NoteTheme
 import ir.vandad.note.util.formatDateTime
+import ir.vandad.note.util.persianCount
 
 @Composable
 fun EditorRoute(
@@ -111,14 +125,35 @@ fun EditorScreen(
     onTextChange: (String) -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    initialMode: EditorMode = EditorMode.LIVE,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
     var editorValue by remember(state.title) { mutableStateOf<TextFieldValue?>(null) }
-    var focusToken by remember { mutableStateOf(0) }
+    var mode by remember(state.title) { mutableStateOf(initialMode) }
+    var focusToken by remember { mutableIntStateOf(0) }
     var focusRequest by remember { mutableStateOf<EditorFocusRequest?>(null) }
+    var searchOpen by remember(state.title) { mutableStateOf(false) }
+    var query by remember(state.title) { mutableStateOf("") }
+    var matchIndex by remember(state.title) { mutableIntStateOf(0) }
     val placeholder = stringResource(R.string.editor_placeholder)
-    val value = editorValue ?: TextFieldValue(state.text, TextRangeAtEnd(state.text))
+    val value = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
+    val matches = remember(value.text, query) { findNoteMatches(value.text, query) }
+    val safeMatchIndex = if (matches.isEmpty()) -1 else matchIndex.coerceIn(0, matches.lastIndex)
+
+    fun jumpToMatch(target: Int) {
+        val match = matches.getOrNull(target) ?: return
+        editorValue = TextFieldValue(value.text, TextRange(match.start, match.end))
+        focusToken += 1
+        focusRequest = EditorFocusRequest(match.start, focusToken)
+    }
+
+    fun moveMatch(delta: Int) {
+        if (matches.isEmpty()) return
+        val next = (safeMatchIndex + delta + matches.size) % matches.size
+        matchIndex = next
+        jumpToMatch(next)
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -152,6 +187,37 @@ fun EditorScreen(
                         if (!state.loading && !state.missing) {
                             SaveStatus(state.saveState)
                         }
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            searchOpen = !searchOpen
+                            if (!searchOpen) {
+                                query = ""
+                                matchIndex = 0
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.editor_search),
+                            tint = if (searchOpen) colorScheme.primary else colors.muted,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            mode = if (mode == EditorMode.LIVE) EditorMode.SOURCE else EditorMode.LIVE
+                            focusRequest = null
+                        },
+                    ) {
+                        Icon(
+                            imageVector = if (mode == EditorMode.LIVE) Icons.Rounded.Code else Icons.Rounded.Visibility,
+                            contentDescription = stringResource(
+                                if (mode == EditorMode.LIVE) R.string.editor_mode_source else R.string.editor_mode_live,
+                            ),
+                            tint = colors.muted,
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -210,6 +276,24 @@ fun EditorScreen(
                 }
 
                 else -> {
+                    if (searchOpen) {
+                        NoteSearchBar(
+                            query = query,
+                            onQueryChange = {
+                                query = it
+                                matchIndex = 0
+                            },
+                            currentIndex = safeMatchIndex,
+                            total = matches.size,
+                            onPrevious = { moveMatch(-1) },
+                            onNext = { moveMatch(1) },
+                            onClose = {
+                                searchOpen = false
+                                query = ""
+                                matchIndex = 0
+                            },
+                        )
+                    }
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -223,29 +307,36 @@ fun EditorScreen(
                             color = colors.muted,
                         )
                         Spacer(Modifier.height(10.dp))
-                        ObsidianEditor(
-                            value = value,
-                            onValueChange = { newValue ->
-                                editorValue = newValue
-                                onTextChange(newValue.text)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            placeholder = placeholder,
-                            focusRequest = focusRequest,
-                        )
+                        val onEditorChange: (TextFieldValue) -> Unit = { newValue ->
+                            editorValue = newValue
+                            onTextChange(newValue.text)
+                        }
+                        when (mode) {
+                            EditorMode.LIVE -> ObsidianEditor(
+                                value = value,
+                                onValueChange = onEditorChange,
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = placeholder,
+                                focusRequest = focusRequest,
+                            )
+
+                            EditorMode.SOURCE -> MarkdownSourceEditor(
+                                value = value,
+                                onValueChange = onEditorChange,
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = placeholder,
+                                focusRequest = focusRequest,
+                            )
+                        }
                         Spacer(Modifier.height(28.dp))
                     }
                     FormattingBar(
                         onAction = { action ->
-                            val current = editorValue ?: TextFieldValue(state.text, TextRangeAtEnd(state.text))
-                            val updated = applyMarkup(current, action)
+                            val updated = applyMarkup(value, action)
                             editorValue = updated
                             onTextChange(updated.text)
                             focusToken += 1
-                            focusRequest = EditorFocusRequest(
-                                line = lineIndexAt(updated.text, updated.selection.min),
-                                token = focusToken,
-                            )
+                            focusRequest = EditorFocusRequest(updated.selection.min, focusToken)
                         },
                     )
                 }
@@ -254,15 +345,96 @@ fun EditorScreen(
     }
 }
 
-private fun TextRangeAtEnd(text: String) = androidx.compose.ui.text.TextRange(text.length)
-
-private fun lineIndexAt(text: String, offset: Int): Int {
-    val safe = offset.coerceIn(0, text.length)
-    var line = 0
-    for (index in 0 until safe) {
-        if (text[index] == '\n') line++
+@Composable
+private fun NoteSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    currentIndex: Int,
+    total: Int,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val colors = NoteTheme.colors
+    val searchPlaceholder = stringResource(R.string.editor_search_placeholder)
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = colorScheme.surface,
+    ) {
+        Column {
+            HorizontalDivider(color = colors.border, thickness = 1.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .testTag("note-search-field"),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = colorScheme.onSurface),
+                    cursorBrush = SolidColor(colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onNext() }),
+                    decorationBox = { innerTextField ->
+                        Box(contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = searchPlaceholder,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.muted,
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+                Text(
+                    text = if (total == 0) {
+                        stringResource(R.string.editor_search_none)
+                    } else {
+                        stringResource(
+                            R.string.editor_search_count,
+                            persianCount(currentIndex + 1),
+                            persianCount(total),
+                        )
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp),
+                    color = colors.muted,
+                    modifier = Modifier.testTag("note-search-count"),
+                )
+                IconButton(onClick = onPrevious, enabled = total > 0) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = stringResource(R.string.editor_search_prev),
+                        tint = if (total > 0) colorScheme.onSurface else colors.muted.copy(alpha = 0.4f),
+                    )
+                }
+                IconButton(onClick = onNext, enabled = total > 0) {
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = stringResource(R.string.editor_search_next),
+                        tint = if (total > 0) colorScheme.onSurface else colors.muted.copy(alpha = 0.4f),
+                    )
+                }
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.editor_search_close),
+                        tint = colors.muted,
+                    )
+                }
+            }
+            HorizontalDivider(color = colors.border, thickness = 1.dp)
+        }
     }
-    return line
 }
 
 @Composable
@@ -314,7 +486,7 @@ private val toolbarItems = listOf(
     ToolbarItem(MarkupAction.HEADING, R.string.fmt_heading, Icons.Rounded.Title),
     ToolbarItem(MarkupAction.BOLD, R.string.fmt_bold, Icons.Rounded.FormatBold),
     ToolbarItem(MarkupAction.ITALIC, R.string.fmt_italic, Icons.Rounded.FormatItalic),
-    ToolbarItem(MarkupAction.LIST, R.string.fmt_list, Icons.Rounded.FormatListBulleted),
+    ToolbarItem(MarkupAction.LIST, R.string.fmt_list, Icons.AutoMirrored.Rounded.FormatListBulleted),
     ToolbarItem(MarkupAction.CHECKBOX, R.string.fmt_checklist, Icons.Rounded.Checklist),
     ToolbarItem(MarkupAction.QUOTE, R.string.fmt_quote, Icons.Rounded.FormatQuote),
     ToolbarItem(MarkupAction.CODE, R.string.fmt_code, Icons.Rounded.Code),
