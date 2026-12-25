@@ -318,6 +318,95 @@ class VaultStoreTest {
     }
 
     @Test
+    fun writeVoiceAssetStoresAudioAndLengthMetadata() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val bytes = byteArrayOf(10, 20, 30, 40, 50)
+        val path = vault.writeVoiceAsset(course.id, bytes, durationMs = 12_345L, now = 1_234L)
+        assertEquals("assets/voice-1234.m4a", path)
+        val assetsDir = File(vaultDir, "courses/${course.id}/assets")
+        assertTrue(File(assetsDir, "voice-1234.m4a").isFile)
+        assertTrue(File(assetsDir, "voice-1234.json").isFile)
+        assertTrue(vault.voiceFile(course.id, path!!)?.readBytes()?.contentEquals(bytes) == true)
+        assertEquals(12_345L, vault.readVoiceDurationMs(course.id, path))
+
+        val meta = JSONObject(File(assetsDir, "voice-1234.json").readText(Charsets.UTF_8))
+        assertEquals(12_345L, meta.getLong("durationMs"))
+        assertEquals(path, meta.getString("path"))
+
+        val second = vault.writeVoiceAsset(course.id, byteArrayOf(7), durationMs = 2_000L, now = 1_234L)
+        assertEquals("assets/voice-1234-2.m4a", second)
+        assertTrue(File(assetsDir, "voice-1234-2.json").isFile)
+        assertEquals(2_000L, vault.readVoiceDurationMs(course.id, second!!))
+        assertTrue(vault.voiceFile(course.id, path)?.readBytes()?.contentEquals(bytes) == true)
+    }
+
+    @Test
+    fun voiceAssetPathsAreValidatedAndDeletedSafely() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        assertNull(vault.writeVoiceAsset(course.id, ByteArray(0), 1_000L))
+        assertNull(vault.writeVoiceAsset("ناموجود", byteArrayOf(1), 1_000L))
+        val voice = vault.writeVoiceAsset(course.id, byteArrayOf(1, 2), 1_000L, now = 55L)!!
+        val image = vault.writeImageAsset(course.id, byteArrayOf(3, 4), now = 55L)!!
+
+        assertNull(vault.voiceFile(course.id, "../course.json"))
+        assertNull(vault.voiceFile(course.id, "assets/../voice-55.m4a"))
+        assertNull(vault.voiceFile(course.id, "assets/sub/voice-55.m4a"))
+        assertNull(vault.voiceFile(course.id, "./voice-55.m4a"))
+        assertNull(vault.voiceFile(course.id, "assets/voice-55.mp3"))
+        assertNull(vault.voiceFile(course.id, image))
+        assertNull(vault.readVoiceDurationMs(course.id, image))
+        assertNull(vault.readVoiceDurationMs(course.id, "assets/voice-missing.m4a"))
+        assertNull(vault.readVoiceDurationMs("ناموجود", voice))
+        assertNull(vault.voiceFile("ناموجود", voice))
+
+        // The voice helpers never delete or read an image asset.
+        assertNull(vault.voiceFile(course.id, image))
+        assertFalse(vault.deleteVoiceAsset(course.id, image))
+        assertNotNull(vault.assetFile(course.id, image))
+        assertFalse(vault.deleteVoiceAsset(course.id, "assets/../voice-55.m4a"))
+        assertFalse(vault.deleteVoiceAsset(course.id, "assets/voice-missing.m4a"))
+
+        assertTrue(vault.deleteVoiceAsset(course.id, voice))
+        val assetsDir = File(vaultDir, "courses/${course.id}/assets")
+        assertFalse(File(assetsDir, "voice-55.m4a").exists())
+        assertFalse(File(assetsDir, "voice-55.json").exists())
+        assertNull(vault.voiceFile(course.id, voice))
+        assertFalse(vault.deleteVoiceAsset(course.id, voice))
+        // The image asset is still there.
+        assertNotNull(vault.assetFile(course.id, image))
+    }
+
+    @Test
+    fun noteSnippetSkipsVoiceLines() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val note = vault.createNote(course.id, "جزوه")
+        vault.writeNote(course.id, note.id, "![[assets/voice-1.m4a|جلسهٔ اول]]\n\nمتن اصلی جزوه")
+        val summary = vault.listNotes(course.id).single()
+        assertEquals("متن اصلی جزوه", summary.snippet)
+    }
+
+    @Test
+    fun voiceMarkerInNoteReopensWithSameAsset() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val note = vault.createNote(course.id, "جزوه")
+        val bytes = byteArrayOf(1, 2, 3)
+        val path = vault.writeVoiceAsset(course.id, bytes, durationMs = 3_000L)!!
+        val body = "قبل\n\n![[$path|نام ویس]]\n\nبعد"
+        vault.writeNote(course.id, note.id, body)
+
+        val freshStore = VaultStore(vaultDir)
+        val reloaded = freshStore.readNote(course.id, note.id)
+        assertEquals(body, reloaded?.body)
+        val voiceLine = reloaded!!.body.lineSequence().first { it.startsWith("![[") }
+        assertEquals("![[$path|نام ویس]]", voiceLine)
+        val reopenedPath = voiceLine.removePrefix("![[").substringBefore('|').substringBefore(']')
+        assertEquals(path, reopenedPath)
+        assertNotNull(freshStore.voiceFile(course.id, reopenedPath))
+        assertTrue(freshStore.voiceFile(course.id, reopenedPath)!!.readBytes().contentEquals(bytes))
+        assertEquals(3_000L, freshStore.readVoiceDurationMs(course.id, reopenedPath))
+    }
+
+    @Test
     fun emptyCourseNameIsRejected() = runTest {
         var failed = false
         try {

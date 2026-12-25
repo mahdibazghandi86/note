@@ -176,4 +176,33 @@
     <string name="scanner_shadows">حذف سایه</string>
     <string name="scanner_enhance">بهبود نور</string>
     <string name="scanner_hint">گوشه‌های کادر را روی چهار گوشهٔ برگه بکش؛ خروجی خودکار صاف می‌شود.</string>
+
+    <!-- Voice notes -->
+    <string name="fmt_voice">ویس</string>
+    <string name="voice_block_title">ویس</string>
+    <string name="voice_play">پخش ویس</string>
+    <string name="voice_pause">توقف پخش ویس</string>
+    <string name="voice_replace">جایگزینی ویس</string>
+    <string name="voice_delete">حذف ویس</string>
+    <string name="voice_rename">تغییر نام</string>
+    <string name="voice_edit_raw">ویرایش متن</string>
+    <string name="note_voice_missing">ویس پیدا نشد</string>
+    <string name="voice_rename_title">نام ویس</string>
+    <string name="voice_rename_hint">مثلاً: توضیح استاد</string>
+    <string name="voice_rename_note">اگر خالی بگذاری، «ویس» نمایش داده می‌شود.</string>
+    <string name="voice_rename_save">ذخیره</string>
+    <string name="voice_delete_title">حذف ویس؟</string>
+    <string name="voice_delete_body">این ویس از جزوه حذف می‌شود و اگر جای دیگری استفاده نشده باشد، فایل صوتی آن هم پاک می‌شود.</string>
+    <string name="voice_record_title">ضبط ویس</string>
+    <string name="voice_replace_title">جایگزینی ویس</string>
+    <string name="voice_permission_body">برای ضبط ویس، اجازهٔ میکروفون لازم است. صدا فقط در همین گوشی ذخیره می‌شود و به هیچ سروری فرستاده نمی‌شود.</string>
+    <string name="voice_permission_grant">اجازه دادن</string>
+    <string name="voice_recording_active">در حال ضبط…</string>
+    <string name="voice_record_hint">چند جمله بگو و بعد «توقف و ذخیره» را بزن. ویس در همان محل مکان‌نما به جزوه اضافه می‌شود.</string>
+    <string name="voice_stop_save">توقف و ذخیره</string>
+    <string name="voice_record_error">ضبط صدا شروع نشد. یک بار دیگر تلاش کن.</string>
+    <string name="voice_too_short">ضبط خیلی کوتاه بود یا صدایی ضبط نشد. دوباره تلاش کن.</string>
+    <string name="voice_retry">تلاش دوباره</string>
+    <string name="voice_busy_saving">در حال ذخیرهٔ ویس…</string>
+    <string name="voice_save_error">ذخیرهٔ ویس در جزوه ممکن نشد. دوباره تلاش کن.</string>
 </resources>

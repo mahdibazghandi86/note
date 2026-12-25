@@ -18,8 +18,13 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 @OptIn(ExperimentalCoroutinesApi::class)
 class EditorViewModelTest {
 
@@ -183,5 +188,25 @@ class EditorViewModelTest {
         val stored = runBlocking { vault.readAsset(courseId, path) }
         assertTrue(stored!!.contentEquals(bytes))
         assertNull(runBlocking { viewModel.saveImageJpeg(ByteArray(0)) })
+    }
+
+    @Test
+    fun saveVoiceWritesM4aAndLengthIntoCourseAssets() {
+        writeNote("", created = 1_000L, updated = 1_000L)
+        val viewModel = EditorViewModel(vault, courseId, noteId, autosaveDelayMillis = 20L)
+        awaitUntil { !viewModel.uiState.value.loading }
+
+        val bytes = byteArrayOf(5, 6, 7, 8)
+        val path = runBlocking { viewModel.saveVoice(bytes, 9_500L) }
+        assertNotNull(path)
+        assertTrue(path!!.startsWith("assets/voice-"))
+        assertTrue(path.endsWith(".m4a"))
+        assertTrue(runBlocking { vault.voiceFile(courseId, path) }?.readBytes()?.contentEquals(bytes) == true)
+        assertEquals(9_500L, runBlocking { vault.readVoiceDurationMs(courseId, path) })
+        assertNull(runBlocking { viewModel.saveVoice(ByteArray(0), 1_000L) })
+
+        runBlocking { viewModel.deleteVoiceAsset(path) }
+        assertNull(runBlocking { vault.voiceFile(courseId, path) })
+        assertNull(runBlocking { vault.readVoiceDurationMs(courseId, path) })
     }
 }

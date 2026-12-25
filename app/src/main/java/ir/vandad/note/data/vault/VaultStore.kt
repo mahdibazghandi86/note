@@ -205,6 +205,35 @@ class VaultStore(private val root: File) {
         "$ASSETS_DIR/$fileName"
     }
 
+    /**
+     * Saves a voice recording (AAC in an .m4a container) in the course assets folder
+     * and returns its relative markdown path (`assets/voice-<time>.m4a`). The length
+     * is kept in a small sidecar json next to the audio, so the markdown stays clean
+     * and Obsidian-compatible (`![[assets/voice-....m4a]]`).
+     */
+    suspend fun writeVoiceAsset(
+        courseId: String,
+        bytes: ByteArray,
+        durationMs: Long,
+        now: Long = System.currentTimeMillis(),
+    ): String? = locked {
+        if (bytes.isEmpty()) return@locked null
+        val courseDir = findCourseDirectory(courseId) ?: return@locked null
+        val dir = assetsDir(courseDir).also { it.mkdirs() }
+        val fileName = uniqueName(dir, "voice-$now", ".m4a")
+        val file = safeChild(dir, fileName) ?: return@locked null
+        writeBytesAtomic(file, bytes)
+        val metaName = fileName.removeSuffix(".m4a") + ".json"
+        val metaFile = safeChild(dir, metaName)
+        if (metaFile != null) {
+            val json = JSONObject()
+                .put("durationMs", durationMs.coerceAtLeast(0L))
+                .put("path", "$ASSETS_DIR/$fileName")
+            runCatching { writeAtomic(metaFile, json.toString()) }
+        }
+        "$ASSETS_DIR/$fileName"
+    }
+
     /** Reads an image from the course assets folder. Unsafe or missing paths return null. */
     suspend fun readAsset(courseId: String, relativePath: String): ByteArray? = locked {
         val courseDir = findCourseDirectory(courseId) ?: return@locked null
@@ -212,10 +241,40 @@ class VaultStore(private val root: File) {
         runCatching { file.readBytes() }.getOrNull()
     }
 
-    /** Returns the file for an asset reference like `assets/img-1.jpg`, or null. */
+    /** Returns the file for an image reference like `assets/img-1.jpg`, or null. */
     suspend fun assetFile(courseId: String, relativePath: String): File? = locked {
         val courseDir = findCourseDirectory(courseId) ?: return@locked null
         safeAssetFile(courseDir, relativePath)
+    }
+
+    /** Returns the file for a voice reference like `assets/voice-1.m4a`, or null. */
+    suspend fun voiceFile(courseId: String, relativePath: String): File? = locked {
+        val courseDir = findCourseDirectory(courseId) ?: return@locked null
+        safeAssetFile(courseDir, relativePath, AUDIO_EXTENSIONS)
+    }
+
+    /** Reads the saved voice length from its sidecar json; null when missing. */
+    suspend fun readVoiceDurationMs(courseId: String, relativePath: String): Long? = locked {
+        val courseDir = findCourseDirectory(courseId) ?: return@locked null
+        val name = safeAssetName(relativePath, AUDIO_EXTENSIONS) ?: return@locked null
+        val metaName = name.removeSuffix(".m4a") + ".json"
+        val metaFile = safeChild(assetsDir(courseDir), metaName) ?: return@locked null
+        if (!metaFile.isFile) return@locked null
+        val json = runCatching { JSONObject(metaFile.readText(Charsets.UTF_8)) }.getOrNull()
+            ?: return@locked null
+        json.optLong("durationMs", 0L).takeIf { it > 0L }
+    }
+
+    /** Deletes a voice file and its sidecar json. Only safe audio paths in assets are accepted. */
+    suspend fun deleteVoiceAsset(courseId: String, relativePath: String): Boolean = locked {
+        val courseDir = findCourseDirectory(courseId) ?: return@locked false
+        val dir = assetsDir(courseDir)
+        val name = safeAssetName(relativePath, AUDIO_EXTENSIONS) ?: return@locked false
+        val file = safeChild(dir, name) ?: return@locked false
+        val deleted = file.isFile && file.delete()
+        val meta = safeChild(dir, name.removeSuffix(".m4a") + ".json")
+        if (meta != null && meta.isFile) meta.delete()
+        deleted
     }
 
     private suspend fun <T> locked(block: () -> T): T =
@@ -247,14 +306,25 @@ class VaultStore(private val root: File) {
         return file.takeIf { it.name.endsWith(VaultNames.NOTE_EXTENSION) }
     }
 
-    private fun safeAssetFile(courseDir: File, relativePath: String): File? {
+    private fun safeAssetFile(
+        courseDir: File,
+        relativePath: String,
+        extensions: Set<String> = IMAGE_EXTENSIONS,
+    ): File? {
+        val name = safeAssetName(relativePath, extensions) ?: return null
+        val file = safeChild(assetsDir(courseDir), name) ?: return null
+        return file.takeIf { it.isFile }
+    }
+
+    /** Returns the plain file name of a safe `assets/<name>` reference with an allowed extension. */
+    private fun safeAssetName(relativePath: String, extensions: Set<String>): String? {
         val prefix = "$ASSETS_DIR/"
         if (!relativePath.startsWith(prefix)) return null
         val name = relativePath.removePrefix(prefix)
-        if (name.contains('/') || name.contains('\\') || name.startsWith('.')) return null
-        if (name.substringAfterLast('.', "").lowercase() !in IMAGE_EXTENSIONS) return null
-        val file = safeChild(assetsDir(courseDir), name) ?: return null
-        return file.takeIf { it.isFile }
+        if (name.isEmpty() || name.contains('/') || name.contains('\\') || name.startsWith('.')) return null
+        if (name.contains("..")) return null
+        if (name.substringAfterLast('.', "").lowercase() !in extensions) return null
+        return name
     }
 
     private fun readCourse(dir: File): Course? {
@@ -302,7 +372,7 @@ class VaultStore(private val root: File) {
             .filter { line ->
                 line.isNotEmpty() && !line.startsWith("#") &&
                     !line.startsWith("```") && !line.startsWith("|") &&
-                    !line.startsWith("![") && !line.startsWith("$$")
+                    !line.startsWith("![") && !line.startsWith("![[") && !line.startsWith("$$")
             }
             .map { line -> line.trimStart('>', '-', '*', '+', ' ').trim() }
             .firstOrNull { line -> line.isNotEmpty() }
@@ -342,5 +412,6 @@ class VaultStore(private val root: File) {
         const val ASSETS_DIR = "assets"
         private const val SNIPPET_LENGTH = 96
         private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
+        private val AUDIO_EXTENSIONS = setOf("m4a")
     }
 }

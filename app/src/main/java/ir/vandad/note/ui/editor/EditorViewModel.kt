@@ -98,6 +98,15 @@ class EditorViewModel(
     suspend fun saveImageJpeg(bytes: ByteArray): String? =
         runCatching { vault.writeImageAsset(courseId, bytes) }.getOrNull()
 
+    /** Writes voice bytes (.m4a) and its length into the course assets folder. */
+    suspend fun saveVoice(bytes: ByteArray, durationMs: Long): String? =
+        runCatching { vault.writeVoiceAsset(courseId, bytes, durationMs) }.getOrNull()
+
+    /** Deletes a voice asset from assets when no note references it anymore. */
+    suspend fun deleteVoiceAsset(relativePath: String) {
+        runCatching { vault.deleteVoiceAsset(courseId, relativePath) }
+    }
+
     /** Saves immediately, for example when the user taps Back or the app goes to background. */
     fun saveNow() {
         if (latestText == null || latestText == savedText) return

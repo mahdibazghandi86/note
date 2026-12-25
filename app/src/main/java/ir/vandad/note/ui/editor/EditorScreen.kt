@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Functions
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material.icons.rounded.Title
@@ -103,6 +104,10 @@ import ir.vandad.note.ui.photo.PhotoSourceDialog
 import ir.vandad.note.ui.photo.ScanSourceDialog
 import ir.vandad.note.ui.scanner.ScannerDialog
 import ir.vandad.note.ui.theme.NoteTheme
+import ir.vandad.note.ui.voice.MediaRecorderVoiceRecorder
+import ir.vandad.note.ui.voice.VoicePlaybackFactory
+import ir.vandad.note.ui.voice.VoiceRecordDialog
+import ir.vandad.note.ui.voice.VoiceRecorderEngine
 import ir.vandad.note.util.formatDateTime
 import ir.vandad.note.util.persianCount
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +128,7 @@ fun EditorRoute(
     val app = LocalContext.current.applicationContext as NoteApplication
     val editorTextScale by app.settings.editorTextScale.collectAsStateWithLifecycle()
     val imageLoader = remember(courseId) { NoteImageLoader(app.vault, courseId) }
+    val voiceLoader = remember(courseId) { NoteVoiceLoader(app.vault, courseId) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Save when the app goes to background and when the screen is closed.
@@ -145,6 +151,9 @@ fun EditorRoute(
         editorTextScale = editorTextScale,
         loadImage = imageLoader::load,
         onSaveImage = viewModel::saveImageJpeg,
+        loadVoice = voiceLoader::load,
+        onSaveVoice = viewModel::saveVoice,
+        onDeleteVoiceAsset = viewModel::deleteVoiceAsset,
     )
 }
 
@@ -160,6 +169,11 @@ fun EditorScreen(
     editorTextScale: Float = 1f,
     loadImage: suspend (String) -> ImageBitmap? = { null },
     onSaveImage: suspend (ByteArray) -> String? = { null },
+    loadVoice: suspend (String) -> NoteVoiceData? = { null },
+    onSaveVoice: suspend (ByteArray, Long) -> String? = { _, _ -> null },
+    onDeleteVoiceAsset: suspend (String) -> Unit = {},
+    voiceRecorderFactory: (() -> VoiceRecorderEngine)? = null,
+    voicePlaybackFactory: VoicePlaybackFactory? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -176,11 +190,15 @@ fun EditorScreen(
     var scannerSource by remember { mutableStateOf<Bitmap?>(null) }
     var photoBusyLabel by remember { mutableStateOf<String?>(null) }
     var viewer by remember { mutableStateOf<NoteImageViewerState?>(null) }
+    var voiceTarget by remember { mutableStateOf<VoiceRecordTarget?>(null) }
+    var voiceBusyLabel by remember { mutableStateOf<String?>(null) }
     val imageAlt = stringResource(R.string.image_alt_default)
     val photoLoadingLabel = stringResource(R.string.photo_busy_loading)
     val photoSavingLabel = stringResource(R.string.photo_busy_saving)
     val photoGalleryError = stringResource(R.string.photo_gallery_error)
     val photoSaveError = stringResource(R.string.photo_save_error)
+    val voiceSavingLabel = stringResource(R.string.voice_busy_saving)
+    val voiceSaveError = stringResource(R.string.voice_save_error)
 
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
@@ -235,6 +253,62 @@ fun EditorScreen(
             }
             photoBusyLabel = null
         }
+    }
+
+    fun addVoiceRecording(target: VoiceRecordTarget, bytes: ByteArray, durationMs: Long) {
+        voiceBusyLabel = voiceSavingLabel
+        scope.launch {
+            val savedPath = if (bytes.isNotEmpty()) onSaveVoice(bytes, durationMs) else null
+            if (savedPath == null) {
+                snackbarHostState.showSnackbar(voiceSaveError)
+            } else {
+                val current = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
+                when (target) {
+                    VoiceRecordTarget.Insert -> {
+                        val updated = insertVoiceMarkdown(current.text, current.selection, savedPath)
+                        editorValue = updated
+                        onTextChange(updated.text)
+                    }
+
+                    is VoiceRecordTarget.Replace -> {
+                        val oldPath = target.voice.path
+                        val newText = replaceVoiceMarkdown(current.text, oldPath, savedPath)
+                        if (newText != null) {
+                            val caret = voiceLineEndOffset(newText, savedPath)
+                            editorValue = TextFieldValue(newText, TextRange(caret))
+                            onTextChange(newText)
+                            if (!containsVoiceReference(newText, oldPath)) onDeleteVoiceAsset(oldPath)
+                        } else {
+                            val updated = insertVoiceMarkdown(current.text, current.selection, savedPath)
+                            editorValue = updated
+                            onTextChange(updated.text)
+                            if (!containsVoiceReference(updated.text, oldPath)) onDeleteVoiceAsset(oldPath)
+                        }
+                    }
+                }
+            }
+            voiceBusyLabel = null
+        }
+    }
+
+    fun deleteVoice(voice: NoteVoiceBlock) {
+        val current = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
+        val updated = removeVoiceMarkdown(current.text, voice.path)
+        if (updated == current.text) return
+        val caret = current.selection.min.coerceIn(0, updated.length)
+        editorValue = TextFieldValue(updated, TextRange(caret))
+        onTextChange(updated)
+        if (!containsVoiceReference(updated, voice.path)) {
+            scope.launch { onDeleteVoiceAsset(voice.path) }
+        }
+    }
+
+    fun renameVoice(voice: NoteVoiceBlock, label: String) {
+        val current = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
+        val updated = setVoiceLabelMarkdown(current.text, voice.path, label) ?: return
+        val caret = current.selection.min.coerceIn(0, updated.length)
+        editorValue = TextFieldValue(updated, TextRange(caret))
+        onTextChange(updated)
     }
 
     fun jumpToMatch(target: Int) {
@@ -429,6 +503,14 @@ fun EditorScreen(
                                             image = bitmap,
                                         )
                                     },
+                                    loadVoice = loadVoice,
+                                    voicePlaybackFactory = voicePlaybackFactory,
+                                    onVoiceRename = { voice, label -> renameVoice(voice, label) },
+                                    onVoiceReplace = { voice ->
+                                        focusManager.clearFocus()
+                                        voiceTarget = VoiceRecordTarget.Replace(voice)
+                                    },
+                                    onVoiceDelete = { voice -> deleteVoice(voice) },
                                 )
 
                                 EditorMode.SOURCE -> MarkdownSourceEditor(
@@ -453,6 +535,10 @@ fun EditorScreen(
                         onAddPhoto = {
                             focusManager.clearFocus()
                             showPhotoSource = true
+                        },
+                        onAddVoice = {
+                            focusManager.clearFocus()
+                            voiceTarget = VoiceRecordTarget.Insert
                         },
                     )
                 }
@@ -560,9 +646,31 @@ fun EditorScreen(
         )
     }
 
+    voiceTarget?.let { target ->
+        VoiceRecordDialog(
+            replacing = target is VoiceRecordTarget.Replace,
+            recorderFactory = voiceRecorderFactory ?: { MediaRecorderVoiceRecorder(context) },
+            onDismiss = { voiceTarget = null },
+            onRecorded = { bytes, durationMs ->
+                val currentTarget = voiceTarget
+                voiceTarget = null
+                if (currentTarget != null) addVoiceRecording(currentTarget, bytes, durationMs)
+            },
+        )
+    }
+
     photoBusyLabel?.let { label ->
         PhotoBusyDialog(label = label)
     }
+
+    voiceBusyLabel?.let { label ->
+        PhotoBusyDialog(label = label)
+    }
+}
+
+private sealed interface VoiceRecordTarget {
+    data object Insert : VoiceRecordTarget
+    data class Replace(val voice: NoteVoiceBlock) : VoiceRecordTarget
 }
 
 @Composable
@@ -718,6 +826,7 @@ private val toolbarItems = listOf(
 private fun FormattingBar(
     onAction: (MarkupAction) -> Unit,
     onAddPhoto: () -> Unit,
+    onAddVoice: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -757,6 +866,28 @@ private fun FormattingBar(
                     )
                     Text(
                         text = stringResource(R.string.fmt_image),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurface,
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onAddVoice)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("fmt-voice"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Mic,
+                        contentDescription = null,
+                        tint = colors.muted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.fmt_voice),
                         style = MaterialTheme.typography.labelMedium,
                         color = colorScheme.onSurface,
                     )

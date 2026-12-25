@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.swmansion.enriched.markdown.math.LatexMathPlugin
 import ir.vandad.note.ui.theme.NoteTheme
+import ir.vandad.note.ui.voice.VoicePlaybackFactory
 
 private data class ActiveBlock(
     val start: Int,
@@ -71,6 +72,11 @@ fun ObsidianEditor(
     focusRequest: EditorFocusRequest? = null,
     loadImage: suspend (String) -> ImageBitmap? = { null },
     onImageClick: (NoteImageBlock, ImageBitmap) -> Unit = { _, _ -> },
+    loadVoice: suspend (String) -> NoteVoiceData? = { null },
+    voicePlaybackFactory: VoicePlaybackFactory? = null,
+    onVoiceRename: (NoteVoiceBlock, String) -> Unit = { _, _ -> },
+    onVoiceReplace: (NoteVoiceBlock) -> Unit = {},
+    onVoiceDelete: (NoteVoiceBlock) -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     val markdownStyle = rememberNoteMarkdownStyle()
@@ -159,6 +165,11 @@ fun ObsidianEditor(
                             tag = "note-block-$index",
                             loadImage = loadImage,
                             onImageClick = onImageClick,
+                            loadVoice = loadVoice,
+                            voicePlaybackFactory = voicePlaybackFactory,
+                            onVoiceRename = onVoiceRename,
+                            onVoiceReplace = onVoiceReplace,
+                            onVoiceDelete = onVoiceDelete,
                             onActivate = { activateRenderedBlock(block) },
                         )
                     }
@@ -202,6 +213,11 @@ fun ObsidianEditor(
                             tag = "note-block-${renderedOffset + index}",
                             loadImage = loadImage,
                             onImageClick = onImageClick,
+                            loadVoice = loadVoice,
+                            voicePlaybackFactory = voicePlaybackFactory,
+                            onVoiceRename = onVoiceRename,
+                            onVoiceReplace = onVoiceReplace,
+                            onVoiceDelete = onVoiceDelete,
                             onActivate = { activateRenderedBlock(block) },
                         )
                     }
@@ -218,19 +234,40 @@ private fun RenderedBlock(
     tag: String,
     loadImage: suspend (String) -> ImageBitmap?,
     onImageClick: (NoteImageBlock, ImageBitmap) -> Unit,
+    loadVoice: suspend (String) -> NoteVoiceData?,
+    voicePlaybackFactory: VoicePlaybackFactory?,
+    onVoiceRename: (NoteVoiceBlock, String) -> Unit,
+    onVoiceReplace: (NoteVoiceBlock) -> Unit,
+    onVoiceDelete: (NoteVoiceBlock) -> Unit,
     onActivate: () -> Unit,
 ) {
     val image = if (block.kind == MarkdownBlockKind.PARAGRAPH) parseNoteImageBlock(block.raw) else null
-    if (image != null) {
-        NoteImageBlockView(
+    val voice = if (block.kind == MarkdownBlockKind.PARAGRAPH && image == null) {
+        parseNoteVoiceBlock(block.raw)
+    } else {
+        null
+    }
+    when {
+        image != null -> NoteImageBlockView(
             image = image,
             tag = tag,
             loadImage = loadImage,
             onOpenImage = onImageClick,
             onEdit = onActivate,
         )
-    } else {
-        RenderedMarkdownBlock(
+
+        voice != null -> NoteVoiceBlockView(
+            voice = voice,
+            tag = tag,
+            loadVoice = loadVoice,
+            playbackFactory = voicePlaybackFactory,
+            onEdit = onActivate,
+            onRename = { label -> onVoiceRename(voice, label) },
+            onReplace = { onVoiceReplace(voice) },
+            onDelete = { onVoiceDelete(voice) },
+        )
+
+        else -> RenderedMarkdownBlock(
             markdown = block.raw,
             kind = block.kind,
             style = style,
