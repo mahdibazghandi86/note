@@ -254,4 +254,45 @@
     <string name="export_meta">%1$s · %2$s جزوه · %3$s</string>
     <string name="export_font_note">فونت وزیرمتن داخل فایل جاسازی شده است.</string>
     <string name="export_file_missing">فایل خروجی پیدا نشد.</string>
+
+    <!-- High-quality whisper file transcription (step 9) -->
+    <string name="settings_whisper_section">ویس با کیفیت بالا</string>
+    <string name="settings_whisper_hint">تبدیل فایل‌های صوتی طولانی به متن با whisper.cpp، کاملاً آفلاین روی همین گوشی. دیکتهٔ لحظه‌ای همچنان با sherpa-onnx است.</string>
+    <string name="whisper_engine">موتور: whisper.cpp</string>
+    <string name="whisper_model_installed">مدل نصب‌شده</string>
+    <string name="whisper_model_not_installed">مدل نصب‌نشده</string>
+    <string name="whisper_model_none_body">مدل داخل APK نیست. فایل مدل GGML (مثل ggml-small.bin یا مدل فارسی Nava) را از حافظهٔ گوشی انتخاب کن.</string>
+    <string name="whisper_model_size">حجم: %1$s</string>
+    <string name="whisper_pick_model">انتخاب فایل مدل</string>
+    <string name="whisper_delete_model">حذف مدل</string>
+    <string name="whisper_model_installing">در حال کپی فایل مدل…</string>
+    <string name="whisper_model_install_failed">نصب فایل مدل ممکن نشد. یک فایل مدل GGML معتبر انتخاب کن.</string>
+    <string name="whisper_model_note">هیچ دانلودی در اپ نیست و مدل در گیت‌هاب هم قرار داده نمی‌شود. بدون مدل، بقیهٔ اپ و دیکتهٔ لحظه‌ای کامل کار می‌کنند.</string>
+    <string name="whisper_convert_title">تبدیل فایل صوتی</string>
+    <string name="whisper_convert_desc">فایل صوتی طولانی را با whisper.cpp آفلاین به متن تبدیل کن. متن پس از تأیید تو در محل نشانگر جزوه درج می‌شود.</string>
+    <string name="whisper_pick_audio">انتخاب فایل صوتی</string>
+    <string name="whisper_no_audio">هنوز فایل صوتی انتخاب نشده است.</string>
+    <string name="whisper_audio_selected">فایل انتخاب‌شده</string>
+    <string name="whisper_model_missing_in_convert">مدل ویس با کیفیت بالا نصب نشده است. در تنظیمات › ویس با کیفیت بالا فایل مدل را انتخاب کن.</string>
+    <string name="whisper_start">شروع تبدیل</string>
+    <string name="whisper_retry">تلاش دوباره</string>
+    <string name="whisper_cancel">لغو تبدیل</string>
+    <string name="whisper_close">بستن</string>
+    <string name="whisper_insert">درج در جزوه</string>
+    <string name="whisper_language">زبان:</string>
+    <string name="whisper_status_copying">در حال آماده‌سازی فایل صوتی…</string>
+    <string name="whisper_status_decoding">در حال خواندن فایل صوتی…</string>
+    <string name="whisper_status_loading_model">در حال بارگذاری مدل…</string>
+    <string name="whisper_status_transcribing">در حال تبدیل بخش %1$s از %2$s…</string>
+    <string name="whisper_status_cancelling">در حال لغو…</string>
+    <string name="whisper_background_hint">تبدیل در پس‌زمینه ادامه دارد؛ می‌توانی صفحه را ببندی.</string>
+    <string name="whisper_result_title">متن تبدیل‌شده</string>
+    <string name="whisper_result_hint">متن را بررسی کن و اگر درست است «درج در جزوه» را بزن.</string>
+    <string name="whisper_cancelled">تبدیل لغو شد.</string>
+    <string name="whisper_percent">%1$s٪</string>
+    <string name="whisper_selected_audio">%1$s · %2$s</string>
+    <string name="whisper_notification_channel">تبدیل ویس با کیفیت بالا</string>
+    <string name="whisper_notification_channel_desc">نوار پیشرفت تبدیل فایل صوتی</string>
+    <string name="whisper_notification_title">تبدیل ویس با کیفیت بالا</string>
+    <string name="whisper_notification_finished">تبدیل تمام شد</string>
 </resources>

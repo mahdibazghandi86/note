@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import ir.vandad.note.data.settings.SettingsStore
 import ir.vandad.note.data.settings.ThemeMode
 import ir.vandad.note.ui.theme.NoteTheme
@@ -52,8 +53,9 @@ class SettingsScreenTest {
         composeRule.onNodeWithText("تیره").assertIsDisplayed()
         composeRule.onNodeWithText("روشن").assertIsDisplayed()
         composeRule.onNodeWithText("مثل سیستم").assertIsDisplayed()
-        composeRule.onNodeWithText("نسخه 0.3.0").assertIsDisplayed()
-        composeRule.onNodeWithText("آفلاین").assertIsDisplayed()
+        // The new high-quality voice section made Settings taller; the About card needs a scroll.
+        composeRule.onNodeWithText("نسخه 0.3.0").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("آفلاین").performScrollTo().assertIsDisplayed()
     }
 
     @Test

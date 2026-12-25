@@ -1,8 +1,11 @@
 package ir.vandad.note.ui.editor
 
 import android.Manifest
+import android.content.ContentResolver
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
+import androidx.compose.material.icons.rounded.AudioFile
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
@@ -124,10 +128,18 @@ import ir.vandad.note.ui.voice.MediaRecorderVoiceRecorder
 import ir.vandad.note.ui.voice.VoicePlaybackFactory
 import ir.vandad.note.ui.voice.VoiceRecordDialog
 import ir.vandad.note.ui.voice.VoiceRecorderEngine
+import ir.vandad.note.ui.whisper.WhisperConvertDialog
 import ir.vandad.note.util.formatDateTime
+import ir.vandad.note.whisper.WhisperJobManager
+import ir.vandad.note.whisper.WhisperJobState
+import ir.vandad.note.whisper.WhisperLanguage
+import ir.vandad.note.whisper.WhisperModelInfo
+import ir.vandad.note.whisper.WhisperModelState
+import ir.vandad.note.whisper.insertWhisperText
 import ir.vandad.note.util.persianCount
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -172,6 +184,8 @@ fun EditorRoute(
         onSaveVoice = viewModel::saveVoice,
         onDeleteVoiceAsset = viewModel::deleteVoiceAsset,
         dictationEngineFactory = { app.dictationEngine },
+        whisperModelStore = app.whisperModelStore,
+        whisperJobManager = app.whisperJobManager,
     )
 }
 
@@ -197,6 +211,9 @@ fun EditorScreen(
     initialDictationLanguage: DictationLanguage = DictationLanguage.AUTO,
     dictationWorkerDispatcher: CoroutineDispatcher = Dispatchers.Default,
     dictationCallbackDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+    whisperModelStore: WhisperModelState? = null,
+    whisperJobManager: WhisperJobManager? = null,
+    whisperAudioPicker: ((onPicked: (Uri, String) -> Unit) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -205,6 +222,15 @@ fun EditorScreen(
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+    val fallbackWhisperModel = remember { MutableStateFlow<WhisperModelInfo?>(null) }
+    val fallbackWhisperJob = remember { MutableStateFlow<WhisperJobState>(WhisperJobState.Idle) }
+    val whisperModel by (whisperModelStore?.model ?: fallbackWhisperModel).collectAsStateWithLifecycle()
+    val whisperJobState by (whisperJobManager?.state ?: fallbackWhisperJob).collectAsStateWithLifecycle()
+    var showWhisper by remember { mutableStateOf(false) }
+    var selectedWhisperUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedWhisperName by remember { mutableStateOf<String?>(null) }
+    var selectedWhisperSize by remember { mutableStateOf<Long?>(null) }
+    var whisperLanguage by remember { mutableStateOf(WhisperLanguage.AUTO) }
     var showPhotoSource by remember { mutableStateOf(false) }
     var showScanSource by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
@@ -222,6 +248,22 @@ fun EditorScreen(
     val photoSaveError = stringResource(R.string.photo_save_error)
     val voiceSavingLabel = stringResource(R.string.voice_busy_saving)
     val voiceSaveError = stringResource(R.string.voice_save_error)
+
+    val whisperAudioLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val (name, size) = withContext(Dispatchers.IO) {
+                    queryPickedAudio(context.contentResolver, uri)
+                }
+                selectedWhisperUri = uri
+                selectedWhisperName = name
+                selectedWhisperSize = size
+                whisperJobManager?.clearFinished()
+            }
+        }
+    }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
@@ -495,6 +537,16 @@ fun EditorScreen(
         )
     }
 
+    fun dismissWhisperDialog() {
+        showWhisper = false
+        if (whisperJobState !is WhisperJobState.Working) {
+            selectedWhisperUri = null
+            selectedWhisperName = null
+            selectedWhisperSize = null
+            whisperJobManager?.clearFinished()
+        }
+    }
+
     fun moveMatch(delta: Int) {
         if (matches.isEmpty()) return
         val next = (safeMatchIndex + delta + matches.size) % matches.size
@@ -543,6 +595,20 @@ fun EditorScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = {
+                            stopDictation()
+                            focusManager.clearFocus()
+                            showWhisper = true
+                        },
+                        modifier = Modifier.testTag("editor-whisper-button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AudioFile,
+                            contentDescription = stringResource(R.string.settings_whisper_section),
+                            tint = if (whisperJobState is WhisperJobState.Working) colorScheme.primary else colors.muted,
+                        )
+                    }
                     IconButton(
                         onClick = {
                             if (!searchOpen) stopDictation()
@@ -872,6 +938,85 @@ fun EditorScreen(
     voiceBusyLabel?.let { label ->
         PhotoBusyDialog(label = label)
     }
+
+    if (showWhisper) {
+        WhisperConvertDialog(
+            state = whisperJobState,
+            model = whisperModel,
+            selectedAudioName = selectedWhisperName,
+            selectedAudioSize = selectedWhisperSize,
+            language = whisperLanguage,
+            onLanguageChange = { whisperLanguage = it },
+            onPickAudio = {
+                val picker = whisperAudioPicker
+                if (picker != null) {
+                    picker { uri, name ->
+                        selectedWhisperUri = uri
+                        selectedWhisperName = name
+                        selectedWhisperSize = null
+                        whisperJobManager?.clearFinished()
+                    }
+                } else {
+                    val audioPickError = "انتخاب فایل صوتی ممکن نشد."
+                    runCatching { whisperAudioLauncher.launch(arrayOf("audio/*")) }
+                        .onFailure { scope.launch { snackbarHostState.showSnackbar(audioPickError) } }
+                }
+            },
+            onStart = {
+                val uri = selectedWhisperUri
+                val name = selectedWhisperName
+                if (uri != null && name != null) {
+                    val manager = whisperJobManager
+                    if (manager != null) {
+                        manager.start(uri, name, whisperLanguage)
+                    } else {
+                        scope.launch {
+                            snackbarHostState.showSnackbar(WhisperJobManager.MISSING_MODEL_MESSAGE)
+                        }
+                    }
+                }
+            },
+            onCancel = { whisperJobManager?.cancel() },
+            onInsert = { text ->
+                val current = currentEditorValue()
+                applyExternalEditorChange(insertWhisperText(current, text), requestFocus = true)
+                onSave()
+                selectedWhisperUri = null
+                selectedWhisperName = null
+                selectedWhisperSize = null
+                whisperJobManager?.clearFinished()
+                showWhisper = false
+            },
+            onDismiss = { dismissWhisperDialog() },
+        )
+    }
+}
+
+private fun queryPickedAudio(resolver: ContentResolver, uri: Uri): Pair<String, Long?> {
+    var name: String? = null
+    var size: Long? = null
+    runCatching {
+        resolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0 && !cursor.isNull(nameIndex)) {
+                    name = cursor.getString(nameIndex)
+                }
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                    size = cursor.getLong(sizeIndex)
+                }
+            }
+        }
+    }
+    val fallback = uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() } ?: "audio"
+    return (name?.takeIf { it.isNotBlank() } ?: fallback) to size?.takeIf { it > 0L }
 }
 
 private sealed interface VoiceRecordTarget {

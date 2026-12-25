@@ -1,5 +1,7 @@
 package ir.vandad.note.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -42,7 +44,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,6 +66,8 @@ import ir.vandad.note.R
 import ir.vandad.note.data.settings.SettingsStore
 import ir.vandad.note.data.settings.ThemeMode
 import ir.vandad.note.ui.theme.NoteTheme
+import ir.vandad.note.whisper.WhisperModelInfo
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsRoute(onBack: () -> Unit) {
@@ -68,6 +75,22 @@ fun SettingsRoute(onBack: () -> Unit) {
     val context = LocalContext.current
     val themeMode by app.settings.themeMode.collectAsStateWithLifecycle()
     val editorTextScale by app.settings.editorTextScale.collectAsStateWithLifecycle()
+    val whisperModel by app.whisperModelStore.model.collectAsStateWithLifecycle()
+    val whisperInstalling by app.whisperModelStore.installing.collectAsStateWithLifecycle()
+    var whisperError by remember { mutableStateOf<String?>(null) }
+    val installFailedMessage = stringResource(R.string.whisper_model_install_failed)
+    val scope = rememberCoroutineScope()
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            whisperError = null
+            app.whisperJobManager.cancel()
+            scope.launch {
+                app.whisperModelStore.installFromUri(uri).onFailure {
+                    whisperError = installFailedMessage
+                }
+            }
+        }
+    }
     val versionName = remember {
         runCatching {
             @Suppress("DEPRECATION")
@@ -81,6 +104,19 @@ fun SettingsRoute(onBack: () -> Unit) {
         onEditorTextScaleChange = app.settings::setEditorTextScale,
         versionName = versionName,
         onBack = onBack,
+        whisperModel = whisperModel,
+        whisperInstalling = whisperInstalling,
+        whisperError = whisperError,
+        onPickWhisperModel = {
+            whisperError = null
+            runCatching { modelPicker.launch(arrayOf("*/*")) }
+                .onFailure { whisperError = installFailedMessage }
+        },
+        onDeleteWhisperModel = {
+            whisperError = null
+            app.whisperJobManager.cancel()
+            app.whisperModelStore.delete()
+        },
     )
 }
 
@@ -94,6 +130,11 @@ fun SettingsScreen(
     versionName: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    whisperModel: WhisperModelInfo? = null,
+    whisperInstalling: Boolean = false,
+    whisperError: String? = null,
+    onPickWhisperModel: () -> Unit = {},
+    onDeleteWhisperModel: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -215,6 +256,14 @@ fun SettingsScreen(
                 }
             }
 
+            WhisperModelSection(
+                model = whisperModel,
+                installing = whisperInstalling,
+                error = whisperError,
+                onPickModel = onPickWhisperModel,
+                onDeleteModel = onDeleteWhisperModel,
+            )
+
             SettingsSection(title = stringResource(R.string.settings_about_title)) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -294,13 +343,14 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsSection(
+internal fun SettingsSection(
     title: String,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = title,
             style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.5.sp),

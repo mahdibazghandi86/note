@@ -3,6 +3,15 @@ package ir.vandad.note
 import android.app.Application
 import ir.vandad.note.dictation.SherpaStreamingSpeechEngine
 import ir.vandad.note.dictation.StreamingSpeechEngine
+import ir.vandad.note.whisper.AndroidAudioDecoder
+import ir.vandad.note.whisper.WhisperCppEngine
+import ir.vandad.note.whisper.WhisperJobManager
+import ir.vandad.note.whisper.WhisperModelStore
+import ir.vandad.note.whisper.WhisperServiceController
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.FileOutputStream
+import java.io.IOException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import ir.vandad.note.data.search.FtsSearchStore
 import ir.vandad.note.data.settings.SettingsStore
@@ -28,4 +37,30 @@ class NoteApplication : Application() {
 
     /** Offline streaming speech recognizer with the bundled Shenava Rizeh v1.6 model. */
     val dictationEngine: StreamingSpeechEngine by lazy { SherpaStreamingSpeechEngine(this) }
+
+    /** User-installed GGML Whisper model in private app storage (never bundled). */
+    val whisperModelStore: WhisperModelStore by lazy { WhisperModelStore(this) }
+
+    /** Background high-quality whisper conversion that survives leaving the screen. */
+    val whisperJobManager: WhisperJobManager by lazy {
+        WhisperJobManager(
+            modelInfoProvider = { whisperModelStore.model.value },
+            engineProvider = { WhisperCppEngine(this) },
+            decoder = AndroidAudioDecoder(),
+            audioCopier = { uri, dest ->
+                withContext(Dispatchers.IO) {
+                    dest.parentFile?.mkdirs()
+                    val input = contentResolver.openInputStream(uri)
+                        ?: throw IOException("Cannot open audio file")
+                    input.use { source ->
+                        FileOutputStream(dest).use { target ->
+                            source.copyTo(target, 1024 * 1024)
+                        }
+                    }
+                }
+            },
+            workDirProvider = { File(cacheDir, "whisper_jobs") },
+            notifier = WhisperServiceController(this),
+        )
+    }
 }

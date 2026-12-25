@@ -13,8 +13,8 @@ android {
         applicationId = "ir.vandad.note"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // The offline speech engine ships native libraries for these ABIs.
@@ -46,6 +46,10 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // whisper-android and the markdown math parser both ship the NDK C++ runtime.
+        jniLibs {
+            pickFirsts += "**/libc++_shared.so"
+        }
     }
 
     androidResources {
@@ -123,6 +127,10 @@ dependencies {
 
     // Offline streaming speech recognition (sherpa-onnx, Apache-2.0). No network use.
     implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.4")
+
+    // Offline high-quality file transcription (whisper.cpp prebuilt AAR, MIT).
+    // The model is not bundled; the user picks a GGML model with SAF. No network use.
+    implementation("dev.ffmpegkit-maintained:whisper-android:1.0.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
