@@ -224,7 +224,7 @@ Divider, Frontmatter
 - DOCX یک بسته ZIP + XML (OOXML) است. برای ساختار ما (تیتر، پاراگراف، لیست، جدول، عکس درون متن، و متن «ویس») تولید مستقیم XML کافی است: الگوی `word/document.xml` با `<w:bidi/>` و `<w:rtl/>` برای پاراگراف‌ها و ران‌های فارسی، `<w:drawing><wp:inline>` برای عکس‌ها (رابطه‌ها در `document.xml.rels` و مدیا در `word/media/`)، جدول با `<w:tbl>`، فرمول به‌صورت تصویر یا متن.
 - مزایا: آفلاین، حجم ناچیز (< ۱ MB کد)، کنترل کامل راست‌به‌چپ و جای عکس، بدون Apache POI (که روی اندروید رسمی نیست و با jar سایه‌دار ~۱۳٫۵ MB است و گاهی با APIهای جدید مشکل دارد) و بدون docx4j (سنگین و وابسته به JAXB) و بدون DroidDoc (تجاری، BSL).
 - اگر بعداً ویرایش‌های پیچیده‌تر لازم شد (سرصفحه، پانویس، سبک‌های Word)، می‌توان دوباره بررسی کرد.
-- عکس‌ها همان عکس‌های آماده‌شده در `assets` هستند (مانند PDF). برای «ویس» یک پاراگراف یا ران با متن «ویس» (و اختیاری نشانه 🔊 یا بلوک نقل‌قول) درج می‌شود. (سؤال تصمیمی ۴)
+- عکس‌ها همان عکس‌های آماده‌شده در `assets` هستند (مانند PDF). برای ویس فقط کلمه «ویس» در همان جای ضبط درج می‌شود؛ بدون آیکون، بدون کروشه و بدون فایل صوتی. (تصمیم ۴)
 
 ### ۳٫۱۲ خروجی گروهی
 
@@ -286,7 +286,7 @@ Divider, Frontmatter
 | صدا به متن دقیق | whisper.cpp + Nava/givia | ggml-org / Nimruz / givia | MIT + مدل CC-BY-4.0/... | ~۱–۳ MB کد + ۵۳۶–۸۷۴ MB مدل | کیفیت بالای فارسی روی فایل |
 | VAD | Silero VAD v5 (داخل sherpa-onnx) | snakers4 | MIT | ~۲٫۲ MB | سبک و دقیق |
 | ضبط/پخش ویس | AudioRecord + Media3 ExoPlayer | AndroidX Media3 | Apache-2.0 | ~۲–۴ MB | پخش مطمئن پس‌زمینه |
-| OCR فارسی/انگلیسی | PaddleOCR PP-OCRv5 (عربی/فارسی) روی ONNX Runtime + Tesseract eng | PaddlePaddle / RapidOCR / tesseract-ocr | Apache-2.0 | ~۱۳ MB مدل + ~۱۸ MB ONNX در هر ABI + ~۴ MB Tesseract | هر دو آفلاین؛ ML Kit حذف شد (تصمیم ۶) |
+| OCR فارسی/انگلیسی | PaddleOCR PP-OCRv5 (عربی/فارسی) روی ONNX Runtime + Tesseract eng | PaddlePaddle / RapidOCR / tesseract-ocr | Apache-2.0 | ~۱۳ MB مدل + ~۱۸ MB ONNX در هر ABI + ~۴ MB Tesseract | هر دو آفلاین و بدون سرویس گوگل (تصمیم ۶) |
 | OCR جایگزین | Tesseract 5 (fas_print یا tessdata_best fas + eng) | tesseract-ocr | Apache-2.0 | ~۴–۵ MB کد + ۴ MB (eng fast) + ۲–۵ MB (fas) | برای برگه‌های تمیز با دقت خوب؛ سبک |
 | خروجی PDF | PdfKmp | `io.github.conamobiledev:pdfkmp-android:1.3.2` | Apache-2.0 | ~چند MB | RTL بومی، جدول/عکس |
 | خروجی DOCX | تولید OOXML با ZipOutputStream | کد خودمان | — | ~۰ | سبک، RTL کامل |
