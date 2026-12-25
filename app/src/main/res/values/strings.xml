@@ -1,0 +1,75 @@
+<resources>
+    <string name="app_name">نوت</string>
+
+    <!-- Courses -->
+    <string name="courses_eyebrow">دفتر دانشگاهی</string>
+    <string name="courses_title">درس‌ها</string>
+    <string name="courses_empty_title">هنوز درسی نساخته‌ای</string>
+    <string name="courses_empty_body">درس‌های ترم را اضافه کن تا جزوه‌های هر کدام را جدا نگه داری.</string>
+    <string name="courses_empty_action">ساخت اولین درس</string>
+    <string name="course_new">درس جدید</string>
+    <string name="course_name_label">نام درس</string>
+    <string name="course_name_placeholder">مثلاً ریاضی ۱</string>
+    <string name="course_color_label">رنگ درس</string>
+    <string name="course_duplicate_error">درسی با این نام از قبل هست.</string>
+    <string name="course_empty_error">نام درس را بنویس.</string>
+    <string name="color_blue">آبی</string>
+    <string name="color_green">سبز</string>
+    <string name="color_amber">کهربایی</string>
+    <string name="color_violet">بنفش</string>
+    <string name="color_rose">صورتی</string>
+    <string name="color_teal">فیروزه‌ای</string>
+    <string name="course_options">گزینه‌های درس</string>
+    <string name="course_notes_count">%1$s جزوه</string>
+    <string name="course_no_notes">بدون جزوه</string>
+    <string name="courses_summary">%1$s درس · %2$s جزوه</string>
+    <string name="courses_summary_no_notes">%1$s درس</string>
+
+    <!-- Notes -->
+    <string name="note_new">جزوه جدید</string>
+    <string name="note_title_label">عنوان جزوه</string>
+    <string name="note_title_placeholder">مثلاً فصل ۳: مشتق</string>
+    <string name="note_duplicate_error">جزوه‌ای با این عنوان از قبل هست.</string>
+    <string name="note_empty_title">این درس هنوز جزوه‌ای ندارد</string>
+    <string name="note_empty_body">اولین جزوه را بنویس تا این‌جا ظاهر شود.</string>
+    <string name="note_empty_action">نوشتن اولین جزوه</string>
+    <string name="note_options">گزینه‌های جزوه</string>
+    <string name="note_meta">آخرین ویرایش: %1$s</string>
+    <string name="note_missing">این جزوه پیدا نشد.</string>
+    <string name="note_missing_action">بازگشت به درس</string>
+
+    <!-- Editor -->
+    <string name="editor_placeholder">این‌جا بنویس… از نوار پایین برای تیتر، فهرست و فرمول استفاده کن.</string>
+    <string name="editor_toolbar">نوار قالب‌بندی</string>
+    <string name="save_saved">ذخیره شد</string>
+    <string name="save_saving">در حال ذخیره…</string>
+    <string name="save_error">ذخیره نشد</string>
+    <string name="fmt_heading">تیتر</string>
+    <string name="fmt_bold">پررنگ</string>
+    <string name="fmt_italic">مورب</string>
+    <string name="fmt_list">فهرست</string>
+    <string name="fmt_checklist">چک‌لیست</string>
+    <string name="fmt_quote">نقل‌قول</string>
+    <string name="fmt_code">کد</string>
+    <string name="fmt_formula">فرمول</string>
+    <string name="fmt_table">جدول</string>
+
+    <!-- Common -->
+    <string name="action_back">بازگشت</string>
+    <string name="action_create">ساخت</string>
+    <string name="action_cancel">انصراف</string>
+    <string name="action_delete">حذف</string>
+    <string name="loading">در حال بارگذاری…</string>
+
+    <!-- Theme -->
+    <string name="theme_change">تغییر تم</string>
+    <string name="theme_dark">تیره</string>
+    <string name="theme_light">روشن</string>
+    <string name="theme_system">مثل سیستم</string>
+
+    <!-- Delete dialogs -->
+    <string name="delete_course_title">حذف درس</string>
+    <string name="delete_course_body">«%1$s» و همه جزوه‌هایش حذف شود؟ این کار برگشت‌پذیر نیست.</string>
+    <string name="delete_note_title">حذف جزوه</string>
+    <string name="delete_note_body">«%1$s» حذف شود؟ این کار برگشت‌پذیر نیست.</string>
+</resources>

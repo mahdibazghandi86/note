@@ -1,0 +1,265 @@
+package ir.vandad.note.data.vault
+
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.io.File
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class VaultStoreTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    private lateinit var vaultDir: File
+    private lateinit var vault: VaultStore
+
+    @Before
+    fun setUp() {
+        vaultDir = File(temp.root, "vault")
+        vault = VaultStore(vaultDir)
+        vault.ensureVault()
+    }
+
+    @Test
+    fun emptyVaultHasNoCourses() = runTest {
+        assertTrue(vault.listCourses().isEmpty())
+    }
+
+    @Test
+    fun createCourseCreatesFoldersAndMetadata() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.VIOLET, now = 1_000L)
+
+        assertEquals("ریاضی ۱", course.name)
+        assertEquals("ریاضی ۱", course.id)
+        assertEquals(CourseColor.VIOLET, course.color)
+        assertEquals(0, course.noteCount)
+
+        val dir = File(vaultDir, "courses/ریاضی ۱")
+        assertTrue(File(dir, "course.json").isFile)
+        assertTrue(File(dir, "notes").isDirectory)
+        assertTrue(File(dir, "assets").isDirectory)
+
+        val json = JSONObject(File(dir, "course.json").readText(Charsets.UTF_8))
+        assertEquals("ریاضی ۱", json.getString("name"))
+        assertEquals("violet", json.getString("color"))
+        assertEquals(1_000L, json.getLong("createdAt"))
+
+        val listed = vault.listCourses()
+        assertEquals(1, listed.size)
+        assertEquals("ریاضی ۱", listed[0].name)
+        assertEquals(CourseColor.VIOLET, listed[0].color)
+        assertEquals(0, listed[0].noteCount)
+        assertNull(listed[0].lastEditedAt)
+    }
+
+    @Test
+    fun coursesAreSortedByPersianName() = runTest {
+        vault.createCourse("فیزیک", CourseColor.GREEN)
+        vault.createCourse("آمار", CourseColor.BLUE)
+        vault.createCourse("ریاضی", CourseColor.AMBER)
+
+        val names = vault.listCourses().map { it.name }
+        assertEquals(listOf("آمار", "ریاضی", "فیزیک"), names)
+    }
+
+    @Test
+    fun duplicateCourseNameGetsUniqueFolder() = runTest {
+        val first = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val second = vault.createCourse("ریاضی ۱", CourseColor.GREEN)
+
+        assertEquals("ریاضی ۱", first.id)
+        assertEquals("ریاضی ۱-2", second.id)
+        assertEquals(2, vault.listCourses().size)
+        assertTrue(File(vaultDir, "courses/ریاضی ۱-2").isDirectory)
+    }
+
+    @Test
+    fun courseFolderNameIsSafe() = runTest {
+        val course = vault.createCourse("آمار / فصل: ۱", CourseColor.TEAL)
+
+        assertFalse(course.id.contains('/'))
+        assertFalse(course.id.contains(':'))
+        assertTrue(File(vaultDir, "courses/${course.id}").isDirectory)
+        assertEquals("آمار / فصل: ۱", course.name)
+    }
+
+    @Test
+    fun createNoteWritesMarkdownWithFrontmatter() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val moment = java.time.Instant.parse("2026-12-25T10:00:00Z").toEpochMilli()
+        val note = vault.createNote(course.id, "فصل ۳: مشتق", now = moment)
+
+        assertEquals("فصل ۳- مشتق.md", note.id)
+        assertEquals("فصل ۳- مشتق", note.title)
+        assertEquals("", note.body)
+        assertEquals(moment, note.createdAt)
+        assertEquals(moment, note.updatedAt)
+
+        val file = File(vaultDir, "courses/${course.id}/notes/${note.id}")
+        assertTrue(file.isFile)
+        val content = file.readText(Charsets.UTF_8)
+        assertTrue(content.startsWith("---\n"))
+        assertTrue(content.contains("created: 2026-12-25T10:00:00Z"))
+        assertTrue(content.contains("updated: 2026-12-25T10:00:00Z"))
+
+        val loaded = vault.readNote(course.id, note.id)
+        assertNotNull(loaded)
+        assertEquals("", loaded?.body)
+        assertEquals(moment, loaded?.createdAt)
+
+        val listed = vault.listCourses().single()
+        assertEquals(1, listed.noteCount)
+        assertEquals(moment, listed.lastEditedAt)
+    }
+
+    @Test
+    fun writeNoteKeepsCreatedTimeAndUpdatesBody() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val note = vault.createNote(course.id, "فصل ۳", now = 1_000L)
+
+        val body = "# فصل ۳\n\nمتن **پررنگ** و \$x^2\$."
+        val saved = vault.writeNote(course.id, note.id, body, now = 2_500L)
+
+        assertNotNull(saved)
+        assertEquals(body, saved?.body)
+        assertEquals(1_000L, saved?.createdAt)
+        assertEquals(2_500L, saved?.updatedAt)
+
+        val loaded = vault.readNote(course.id, note.id)
+        assertEquals(body, loaded?.body)
+        assertEquals(1_000L, loaded?.createdAt)
+        assertEquals(2_500L, loaded?.updatedAt)
+
+        // No temporary files are left behind.
+        val files = File(vaultDir, "courses/${course.id}/notes").listFiles().orEmpty().map { it.name }
+        assertEquals(listOf("فصل ۳.md"), files)
+    }
+
+    @Test
+    fun unicodeBodySurvivesSaveAndReload() = runTest {
+        val course = vault.createCourse("ادبیات", CourseColor.ROSE)
+        val note = vault.createNote(course.id, "شعر حافظ", now = 10L)
+        val body = "دوش دیدم که ملائک در میخانه زدند 🌙\n\nEnglish line: Hello, world!\n\n\$\$\na^2 + b^2 = c^2\n\$\$"
+        vault.writeNote(course.id, note.id, body, now = 20L)
+
+        val freshStore = VaultStore(vaultDir)
+        assertEquals(body, freshStore.readNote(course.id, note.id)?.body)
+    }
+
+    @Test
+    fun duplicateNoteTitleGetsUniqueFileName() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val first = vault.createNote(course.id, "تمرین‌ها")
+        val second = vault.createNote(course.id, "تمرین‌ها")
+
+        assertEquals("تمرین‌ها.md", first.id)
+        assertEquals("تمرین‌ها-2.md", second.id)
+        assertEquals(2, vault.listNotes(course.id).size)
+    }
+
+    @Test
+    fun listNotesIsSortedByLastEditAndShowsSnippet() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val older = vault.createNote(course.id, "قدیمی", now = 1_000L)
+        val newer = vault.createNote(course.id, "جدید", now = 2_000L)
+        vault.writeNote(
+            course.id,
+            newer.id,
+            "# عنوان تکراری\n\nخط اول **جزوه**\nخط دوم",
+            now = 3_000L,
+        )
+        vault.writeNote(course.id, older.id, "متن ساده", now = 1_500L)
+
+        val notes = vault.listNotes(course.id)
+        assertEquals(listOf("جدید.md", "قدیمی.md"), notes.map { it.id })
+        assertEquals("خط اول **جزوه**", notes[0].snippet)
+        assertEquals("متن ساده", notes[1].snippet)
+        assertEquals(3_000L, notes[0].updatedAt)
+        assertEquals(1_500L, notes[1].updatedAt)
+    }
+
+    @Test
+    fun fileWithoutFrontmatterStillLoads() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val notesDir = File(vaultDir, "courses/${course.id}/notes").apply { mkdirs() }
+        val file = File(notesDir, "دستی.md")
+        file.writeText("# دستی\n\nمتن از ابسیدین", Charsets.UTF_8)
+
+        val loaded = vault.readNote(course.id, "دستی.md")
+        assertEquals("# دستی\n\nمتن از ابسیدین", loaded?.body)
+        assertEquals(file.lastModified(), loaded?.updatedAt)
+        assertEquals("متن از ابسیدین", vault.listNotes(course.id).single().snippet)
+    }
+
+    @Test
+    fun deleteNoteAndCourseRemoveFiles() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val note = vault.createNote(course.id, "فصل ۱")
+        val other = vault.createCourse("فیزیک", CourseColor.GREEN)
+        vault.createNote(other.id, "فصل ۱")
+
+        assertTrue(vault.deleteNote(course.id, note.id))
+        assertFalse(vault.deleteNote(course.id, note.id))
+        assertNull(vault.readNote(course.id, note.id))
+        assertTrue(vault.listNotes(course.id).isEmpty())
+
+        assertTrue(vault.deleteCourse(other.id))
+        assertFalse(vault.deleteCourse(other.id))
+        assertFalse(File(vaultDir, "courses/${other.id}").exists())
+        assertEquals(listOf("ریاضی ۱"), vault.listCourses().map { it.name })
+    }
+
+    @Test
+    fun pathTraversalIsRejected() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        vault.createNote(course.id, "فصل ۱")
+
+        assertNull(vault.readNote(course.id, "../${VaultStore.COURSE_FILE}"))
+        assertNull(vault.readNote(course.id, "notes/../x.md"))
+        assertNull(vault.readNote(course.id, "course.json"))
+        assertNull(vault.readNote("..", "x.md"))
+        assertNull(vault.readNote(course.id, ".."))
+        assertNull(vault.writeNote(course.id, "../course.json", "hack"))
+        assertFalse(vault.deleteNote(course.id, "../course.json"))
+        assertFalse(vault.deleteCourse(".."))
+        assertFalse(vault.deleteCourse("courses"))
+        assertNull(vault.assetsDirectory("../.."))
+
+        // Writing a normal note still works after the rejected attempts.
+        assertNotNull(vault.writeNote(course.id, "فصل ۱.md", "سالم"))
+        assertEquals("سالم", vault.readNote(course.id, "فصل ۱.md")?.body)
+        assertTrue(vault.assetsDirectory(course.id)?.isDirectory == true)
+    }
+
+    @Test
+    fun missingCourseReturnsEmptyOrNull() = runTest {
+        assertTrue(vault.listNotes("ناموجود").isEmpty())
+        assertNull(vault.readNote("ناموجود", "x.md"))
+        assertNull(vault.writeNote("ناموجود", "x.md", "متن"))
+        assertFalse(vault.deleteCourse("ناموجود"))
+    }
+
+    @Test
+    fun emptyCourseNameIsRejected() = runTest {
+        var failed = false
+        try {
+            vault.createCourse("   ", CourseColor.BLUE)
+        } catch (error: IllegalArgumentException) {
+            failed = true
+        }
+        assertTrue(failed)
+    }
+}
