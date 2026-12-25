@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -68,6 +69,8 @@ fun ObsidianEditor(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     focusRequest: EditorFocusRequest? = null,
+    loadImage: suspend (String) -> ImageBitmap? = { null },
+    onImageClick: (NoteImageBlock, ImageBitmap) -> Unit = { _, _ -> },
 ) {
     val focusManager = LocalFocusManager.current
     val markdownStyle = rememberNoteMarkdownStyle()
@@ -150,11 +153,12 @@ fun ObsidianEditor(
             ) {
                 beforeBlocks.forEachIndexed { index, block ->
                     key("block-${block.start}-${block.end}") {
-                        RenderedMarkdownBlock(
-                            markdown = block.raw,
-                            kind = block.kind,
+                        RenderedBlock(
+                            block = block,
                             style = markdownStyle,
                             tag = "note-block-$index",
+                            loadImage = loadImage,
+                            onImageClick = onImageClick,
                             onActivate = { activateRenderedBlock(block) },
                         )
                     }
@@ -192,17 +196,47 @@ fun ObsidianEditor(
                 val renderedOffset = beforeBlocks.size + if (safeActive != null) 1 else 0
                 afterBlocks.forEachIndexed { index, block ->
                     key("block-${block.start}-${block.end}") {
-                        RenderedMarkdownBlock(
-                            markdown = block.raw,
-                            kind = block.kind,
+                        RenderedBlock(
+                            block = block,
                             style = markdownStyle,
                             tag = "note-block-${renderedOffset + index}",
+                            loadImage = loadImage,
+                            onImageClick = onImageClick,
                             onActivate = { activateRenderedBlock(block) },
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RenderedBlock(
+    block: MarkdownBlock,
+    style: com.swmansion.enriched.markdown.compose.MarkdownStyle,
+    tag: String,
+    loadImage: suspend (String) -> ImageBitmap?,
+    onImageClick: (NoteImageBlock, ImageBitmap) -> Unit,
+    onActivate: () -> Unit,
+) {
+    val image = if (block.kind == MarkdownBlockKind.PARAGRAPH) parseNoteImageBlock(block.raw) else null
+    if (image != null) {
+        NoteImageBlockView(
+            image = image,
+            tag = tag,
+            loadImage = loadImage,
+            onOpenImage = onImageClick,
+            onEdit = onActivate,
+        )
+    } else {
+        RenderedMarkdownBlock(
+            markdown = block.raw,
+            kind = block.kind,
+            style = style,
+            tag = tag,
+            onActivate = onActivate,
+        )
     }
 }
 

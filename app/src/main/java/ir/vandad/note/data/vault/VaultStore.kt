@@ -183,6 +183,41 @@ class VaultStore(private val root: File) {
         assetsDir(dir).also { it.mkdirs() }
     }
 
+    /**
+     * Saves an image in the course assets folder and returns the relative markdown
+     * path (`assets/img-<time>.jpg`). The file name is unique, so existing images are
+     * never overwritten. Only jpg/jpeg/png/webp extensions are accepted.
+     */
+    suspend fun writeImageAsset(
+        courseId: String,
+        bytes: ByteArray,
+        now: Long = System.currentTimeMillis(),
+        extension: String = "jpg",
+    ): String? = locked {
+        if (bytes.isEmpty()) return@locked null
+        val ext = extension.lowercase()
+        if (ext !in IMAGE_EXTENSIONS) return@locked null
+        val courseDir = findCourseDirectory(courseId) ?: return@locked null
+        val dir = assetsDir(courseDir).also { it.mkdirs() }
+        val fileName = uniqueName(dir, "img-$now", ".$ext")
+        val file = safeChild(dir, fileName) ?: return@locked null
+        writeBytesAtomic(file, bytes)
+        "$ASSETS_DIR/$fileName"
+    }
+
+    /** Reads an image from the course assets folder. Unsafe or missing paths return null. */
+    suspend fun readAsset(courseId: String, relativePath: String): ByteArray? = locked {
+        val courseDir = findCourseDirectory(courseId) ?: return@locked null
+        val file = safeAssetFile(courseDir, relativePath) ?: return@locked null
+        runCatching { file.readBytes() }.getOrNull()
+    }
+
+    /** Returns the file for an asset reference like `assets/img-1.jpg`, or null. */
+    suspend fun assetFile(courseId: String, relativePath: String): File? = locked {
+        val courseDir = findCourseDirectory(courseId) ?: return@locked null
+        safeAssetFile(courseDir, relativePath)
+    }
+
     private suspend fun <T> locked(block: () -> T): T =
         mutex.withLock { withContext(Dispatchers.IO) { block() } }
 
@@ -210,6 +245,16 @@ class VaultStore(private val root: File) {
     private fun safeNoteFile(courseDir: File, noteId: String): File? {
         val file = safeChild(notesDir(courseDir), noteId) ?: return null
         return file.takeIf { it.name.endsWith(VaultNames.NOTE_EXTENSION) }
+    }
+
+    private fun safeAssetFile(courseDir: File, relativePath: String): File? {
+        val prefix = "$ASSETS_DIR/"
+        if (!relativePath.startsWith(prefix)) return null
+        val name = relativePath.removePrefix(prefix)
+        if (name.contains('/') || name.contains('\\') || name.startsWith('.')) return null
+        if (name.substringAfterLast('.', "").lowercase() !in IMAGE_EXTENSIONS) return null
+        val file = safeChild(assetsDir(courseDir), name) ?: return null
+        return file.takeIf { it.isFile }
     }
 
     private fun readCourse(dir: File): Course? {
@@ -256,7 +301,8 @@ class VaultStore(private val root: File) {
             .map { line -> line.trim() }
             .filter { line ->
                 line.isNotEmpty() && !line.startsWith("#") &&
-                    !line.startsWith("```") && !line.startsWith("|")
+                    !line.startsWith("```") && !line.startsWith("|") &&
+                    !line.startsWith("![") && !line.startsWith("$$")
             }
             .map { line -> line.trimStart('>', '-', '*', '+', ' ').trim() }
             .firstOrNull { line -> line.isNotEmpty() }
@@ -272,10 +318,12 @@ class VaultStore(private val root: File) {
     }
 
     /** Writes a temp file in the same folder, syncs it, and renames it over [target]. */
-    private fun writeAtomic(target: File, text: String) {
+    private fun writeAtomic(target: File, text: String) =
+        writeBytesAtomic(target, text.toByteArray(Charsets.UTF_8))
+
+    private fun writeBytesAtomic(target: File, bytes: ByteArray) {
         val parent = target.parentFile ?: return
         if (!parent.exists()) parent.mkdirs()
-        val bytes = text.toByteArray(Charsets.UTF_8)
         val tmp = File(parent, ".${target.name}.tmp")
         FileOutputStream(tmp).use { out ->
             out.write(bytes)
@@ -293,5 +341,6 @@ class VaultStore(private val root: File) {
         const val NOTES_DIR = "notes"
         const val ASSETS_DIR = "assets"
         private const val SNIPPET_LENGTH = 96
+        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp")
     }
 }

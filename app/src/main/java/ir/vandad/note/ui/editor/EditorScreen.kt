@@ -1,5 +1,9 @@
 package ir.vandad.note.ui.editor
 
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -27,6 +31,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.FormatListBulleted
+import androidx.compose.material.icons.rounded.AddPhotoAlternate
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
@@ -49,6 +54,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -60,14 +67,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -85,9 +95,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.vandad.note.NoteApplication
 import ir.vandad.note.R
+import ir.vandad.note.ui.photo.CameraCaptureDialog
+import ir.vandad.note.ui.photo.PhotoBusyDialog
+import ir.vandad.note.ui.photo.PhotoEditorDialog
+import ir.vandad.note.ui.photo.PhotoProcessor
+import ir.vandad.note.ui.photo.PhotoSourceDialog
 import ir.vandad.note.ui.theme.NoteTheme
 import ir.vandad.note.util.formatDateTime
 import ir.vandad.note.util.persianCount
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun EditorRoute(
@@ -102,6 +120,7 @@ fun EditorRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val app = LocalContext.current.applicationContext as NoteApplication
     val editorTextScale by app.settings.editorTextScale.collectAsStateWithLifecycle()
+    val imageLoader = remember(courseId) { NoteImageLoader(app.vault, courseId) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Save when the app goes to background and when the screen is closed.
@@ -122,6 +141,8 @@ fun EditorRoute(
         onTextChange = viewModel::onTextChange,
         onSave = viewModel::saveNow,
         editorTextScale = editorTextScale,
+        loadImage = imageLoader::load,
+        onSaveImage = viewModel::saveImageJpeg,
     )
 }
 
@@ -135,10 +156,51 @@ fun EditorScreen(
     modifier: Modifier = Modifier,
     initialMode: EditorMode = EditorMode.LIVE,
     editorTextScale: Float = 1f,
+    loadImage: suspend (String) -> ImageBitmap? = { null },
+    onSaveImage: suspend (ByteArray) -> String? = { null },
 ) {
     val colorScheme = MaterialTheme.colorScheme
-    val density = LocalDensity.current
     val colors = NoteTheme.colors
+    val density = LocalDensity.current
+    val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showPhotoSource by remember { mutableStateOf(false) }
+    var showCamera by remember { mutableStateOf(false) }
+    var photoToEdit by remember { mutableStateOf<Bitmap?>(null) }
+    var photoBusyLabel by remember { mutableStateOf<String?>(null) }
+    var viewer by remember { mutableStateOf<NoteImageViewerState?>(null) }
+    val imageAlt = stringResource(R.string.image_alt_default)
+    val photoLoadingLabel = stringResource(R.string.photo_busy_loading)
+    val photoSavingLabel = stringResource(R.string.photo_busy_saving)
+    val photoGalleryError = stringResource(R.string.photo_gallery_error)
+    val photoSaveError = stringResource(R.string.photo_save_error)
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                photoBusyLabel = photoLoadingLabel
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    }.getOrNull()
+                }
+                val bitmap = bytes?.let {
+                    withContext(Dispatchers.Default) { PhotoProcessor.decodeBitmapBlocking(it) }
+                }
+                photoBusyLabel = null
+                if (bitmap != null) {
+                    photoToEdit = bitmap
+                } else {
+                    snackbarHostState.showSnackbar(photoGalleryError)
+                }
+            }
+        }
+    }
+
     var editorValue by remember(state.title) { mutableStateOf<TextFieldValue?>(null) }
     var mode by remember(state.title) { mutableStateOf(initialMode) }
     var focusToken by remember { mutableIntStateOf(0) }
@@ -150,6 +212,23 @@ fun EditorScreen(
     val value = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
     val matches = remember(value.text, query) { findNoteMatches(value.text, query) }
     val safeMatchIndex = if (matches.isEmpty()) -1 else matchIndex.coerceIn(0, matches.lastIndex)
+
+    fun addEditedPhoto(edited: Bitmap) {
+        photoBusyLabel = photoSavingLabel
+        scope.launch {
+            val bytes = withContext(Dispatchers.Default) { PhotoProcessor.encodeJpeg(edited) }
+            val savedPath = if (bytes.isNotEmpty()) onSaveImage(bytes) else null
+            if (savedPath != null) {
+                val current = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
+                val updated = insertImageMarkdown(current.text, current.selection, savedPath, imageAlt)
+                editorValue = updated
+                onTextChange(updated.text)
+            } else {
+                snackbarHostState.showSnackbar(photoSaveError)
+            }
+            photoBusyLabel = null
+        }
+    }
 
     fun jumpToMatch(target: Int) {
         val match = matches.getOrNull(target) ?: return
@@ -169,6 +248,7 @@ fun EditorScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = colorScheme.background,
         contentWindowInsets = WindowInsets.safeDrawing,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -334,6 +414,14 @@ fun EditorScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     placeholder = placeholder,
                                     focusRequest = focusRequest,
+                                    loadImage = loadImage,
+                                    onImageClick = { imageBlock, bitmap ->
+                                        viewer = NoteImageViewerState(
+                                            alt = imageBlock.alt,
+                                            path = imageBlock.path,
+                                            image = bitmap,
+                                        )
+                                    },
                                 )
 
                                 EditorMode.SOURCE -> MarkdownSourceEditor(
@@ -355,10 +443,73 @@ fun EditorScreen(
                             focusToken += 1
                             focusRequest = EditorFocusRequest(updated.selection.min, focusToken)
                         },
+                        onAddPhoto = {
+                            focusManager.clearFocus()
+                            showPhotoSource = true
+                        },
                     )
                 }
             }
         }
+    }
+
+    if (showPhotoSource) {
+        PhotoSourceDialog(
+            onDismiss = { showPhotoSource = false },
+            onCamera = {
+                showPhotoSource = false
+                showCamera = true
+            },
+            onGallery = {
+                showPhotoSource = false
+                runCatching {
+                    galleryLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                }.onFailure {
+                    scope.launch { snackbarHostState.showSnackbar(photoGalleryError) }
+                }
+            },
+        )
+    }
+
+    if (showCamera) {
+        CameraCaptureDialog(
+            onDismiss = { showCamera = false },
+            onCaptured = { bitmap ->
+                showCamera = false
+                scope.launch {
+                    photoBusyLabel = photoLoadingLabel
+                    val limited = withContext(Dispatchers.Default) {
+                        PhotoProcessor.scaleToMax(bitmap, PhotoProcessor.MAX_DECODE_DIMENSION)
+                    }
+                    photoBusyLabel = null
+                    photoToEdit = limited
+                }
+            },
+        )
+    }
+
+    photoToEdit?.let { source ->
+        PhotoEditorDialog(
+            source = source,
+            onDismiss = { photoToEdit = null },
+            onApply = { edited ->
+                photoToEdit = null
+                addEditedPhoto(edited)
+            },
+        )
+    }
+
+    viewer?.let { currentViewer ->
+        NoteImageViewerDialog(
+            state = currentViewer,
+            onDismiss = { viewer = null },
+        )
+    }
+
+    photoBusyLabel?.let { label ->
+        PhotoBusyDialog(label = label)
     }
 }
 
@@ -514,6 +665,7 @@ private val toolbarItems = listOf(
 @Composable
 private fun FormattingBar(
     onAction: (MarkupAction) -> Unit,
+    onAddPhoto: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -534,6 +686,28 @@ private fun FormattingBar(
             ) {
                 toolbarItems.forEach { item ->
                     FormattingButton(item = item, onClick = { onAction(item.action) })
+                }
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onAddPhoto)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("fmt-image"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.AddPhotoAlternate,
+                        contentDescription = null,
+                        tint = colors.muted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.fmt_image),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colorScheme.onSurface,
+                    )
                 }
             }
         }

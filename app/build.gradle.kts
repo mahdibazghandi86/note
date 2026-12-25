@@ -13,8 +13,8 @@ android {
         applicationId = "ir.vandad.note"
         minSdk = 26
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -91,6 +91,13 @@ dependencies {
 
     // SQLite with FTS5, bundled in the APK so search works on every supported Android version.
     implementation("androidx.sqlite:sqlite-bundled:2.6.2")
+
+    // Local in-app camera (CameraX) and EXIF rotation for gallery photos. No network use.
+    implementation("androidx.camera:camera-core:1.6.2")
+    implementation("androidx.camera:camera-camera2:1.6.2")
+    implementation("androidx.camera:camera-lifecycle:1.6.2")
+    implementation("androidx.camera:camera-view:1.6.2")
+    implementation("androidx.exifinterface:exifinterface:1.4.2")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

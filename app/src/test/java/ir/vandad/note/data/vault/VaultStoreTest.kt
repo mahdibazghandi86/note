@@ -274,6 +274,50 @@ class VaultStoreTest {
     }
 
     @Test
+    fun writeImageAssetStoresBytesInCourseAssetsWithUniqueNames() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val path = vault.writeImageAsset(course.id, bytes, now = 1_234L)
+        assertEquals("assets/img-1234.jpg", path)
+        assertTrue(File(vaultDir, "courses/${course.id}/assets/img-1234.jpg").isFile)
+        assertTrue(vault.readAsset(course.id, path!!)!!.contentEquals(bytes))
+        assertNotNull(vault.assetFile(course.id, path))
+
+        val second = vault.writeImageAsset(course.id, byteArrayOf(9), now = 1_234L)
+        assertEquals("assets/img-1234-2.jpg", second)
+        assertTrue(vault.readAsset(course.id, second!!)!!.contentEquals(byteArrayOf(9)))
+        assertTrue(vault.readAsset(course.id, path)!!.contentEquals(bytes))
+    }
+
+    @Test
+    fun imageAssetPathsAndExtensionsAreValidated() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        assertNull(vault.writeImageAsset(course.id, ByteArray(0)))
+        assertNull(vault.writeImageAsset(course.id, byteArrayOf(1), extension = "gif"))
+        assertNull(vault.writeImageAsset("ناموجود", byteArrayOf(1)))
+        val path = vault.writeImageAsset(course.id, byteArrayOf(1))!!
+
+        assertNull(vault.readAsset(course.id, "../course.json"))
+        assertNull(vault.readAsset(course.id, "assets/../course.json"))
+        assertNull(vault.readAsset(course.id, "assets/"))
+        assertNull(vault.readAsset(course.id, "img-1.jpg"))
+        assertNull(vault.readAsset(course.id, "assets/sub/img.jpg"))
+        assertNull(vault.readAsset(course.id, "assets/img.gif"))
+        assertNull(vault.assetFile(course.id, "assets/../course.json"))
+        assertNull(vault.readAsset("ناموجود", path))
+        assertNotNull(vault.readAsset(course.id, path))
+    }
+
+    @Test
+    fun noteSnippetSkipsImageAndMathLines() = runTest {
+        val course = vault.createCourse("ریاضی ۱", CourseColor.BLUE)
+        val note = vault.createNote(course.id, "جزوه")
+        vault.writeNote(course.id, note.id, "![عکس](assets/img-1.jpg)\n\n\$\$x^2\$\$\n\nمتن اصلی جزوه")
+        val summary = vault.listNotes(course.id).single()
+        assertEquals("متن اصلی جزوه", summary.snippet)
+    }
+
+    @Test
     fun emptyCourseNameIsRejected() = runTest {
         var failed = false
         try {

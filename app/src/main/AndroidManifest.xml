@@ -1,7 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- No permissions: the app is fully offline and stores data in its private folder. -->
+    <!--
+      No INTERNET permission and no storage permission. The only permission is the
+      local CAMERA permission, used by the in-app CameraX capture screen.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!--
+      A transitive media library (media3-common) declares ACCESS_NETWORK_STATE.
+      The app is fully offline and never checks the network, so the permission is
+      removed from the merged manifest. Add a guard against INTERNET as well.
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".NoteApplication"

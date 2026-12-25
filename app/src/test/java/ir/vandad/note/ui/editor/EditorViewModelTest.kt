@@ -11,6 +11,8 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -165,5 +167,21 @@ class EditorViewModelTest {
         awaitUntil { viewModel.uiState.value.saveState == SaveState.SAVED }
 
         assertEquals(body, readNote()?.body)
+    }
+
+    @Test
+    fun saveImageJpegWritesIntoCourseAssetsAndRejectsEmptyBytes() {
+        writeNote("", created = 1_000L, updated = 1_000L)
+        val viewModel = EditorViewModel(vault, courseId, noteId, autosaveDelayMillis = 20L)
+        awaitUntil { !viewModel.uiState.value.loading }
+
+        val bytes = byteArrayOf(1, 2, 3, 4)
+        val path = runBlocking { viewModel.saveImageJpeg(bytes) }
+        assertNotNull(path)
+        assertTrue(path!!.startsWith("assets/img-"))
+        assertTrue(path.endsWith(".jpg"))
+        val stored = runBlocking { vault.readAsset(courseId, path) }
+        assertTrue(stored!!.contentEquals(bytes))
+        assertNull(runBlocking { viewModel.saveImageJpeg(ByteArray(0)) })
     }
 }

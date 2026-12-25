@@ -94,6 +94,10 @@ class EditorViewModel(
         }
     }
 
+    /** Writes image bytes into the course assets folder; returns the markdown-relative path or null. */
+    suspend fun saveImageJpeg(bytes: ByteArray): String? =
+        runCatching { vault.writeImageAsset(courseId, bytes) }.getOrNull()
+
     /** Saves immediately, for example when the user taps Back or the app goes to background. */
     fun saveNow() {
         if (latestText == null || latestText == savedText) return

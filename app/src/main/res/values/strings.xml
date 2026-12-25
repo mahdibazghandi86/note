@@ -119,4 +119,39 @@
     <string name="settings_version">نسخه %1$s</string>
     <string name="settings_offline_badge">آفلاین</string>
     <string name="settings_licenses">کتابخانه‌ها: Enriched Markdown و RaTeX (MIT)، SQLite (مالکیت عمومی)</string>
+
+    <!-- Photos and camera -->
+    <string name="action_close">بستن</string>
+    <string name="fmt_image">عکس</string>
+    <string name="image_alt_default">عکس</string>
+    <string name="photo_source_title">افزودن عکس</string>
+    <string name="photo_source_camera_title">گرفتن عکس</string>
+    <string name="photo_source_camera_body">با دوربین همین اپ عکس بگیر و ویرایش کن</string>
+    <string name="photo_source_gallery_title">انتخاب از گالری</string>
+    <string name="photo_source_gallery_body">عکس موجود در گوشی را انتخاب کن</string>
+    <string name="photo_editor_title">ویرایش عکس</string>
+    <string name="photo_editor_apply">افزودن به جزوه</string>
+    <string name="photo_editor_preview_desc">پیش‌نمایش عکس</string>
+    <string name="photo_editor_crop_hint">گوشه‌های کادر را بکش تا کراپ دستی شود.</string>
+    <string name="photo_crop_reset">بازنشانی کراپ</string>
+    <string name="photo_brightness">روشنایی</string>
+    <string name="photo_contrast">کنتراست</string>
+    <string name="photo_mode_document">سند</string>
+    <string name="photo_mode_grayscale">خاکستری</string>
+    <string name="photo_mode_black_white">سیاه‌وسفید</string>
+    <string name="photo_mode_magic_color">مجیک کالر</string>
+    <string name="photo_mode_whiteboard">تخته</string>
+    <string name="photo_busy_loading">در حال آماده‌سازی عکس…</string>
+    <string name="photo_busy_saving">در حال ذخیرهٔ عکس…</string>
+    <string name="photo_gallery_error">خواندن این عکس ممکن نشد. عکس دیگری را امتحان کن.</string>
+    <string name="photo_save_error">ذخیرهٔ عکس در جزوه ممکن نشد. دوباره تلاش کن.</string>
+    <string name="camera_permission_title">اجازهٔ دوربین داده نشد</string>
+    <string name="camera_permission_body">برای گرفتن عکس، اجازهٔ دوربین لازم است. اگر نمی‌خواهی، از گالری عکس اضافه کن.</string>
+    <string name="camera_permission_grant">اجازه دادن</string>
+    <string name="camera_error_title">دوربین در دسترس نیست</string>
+    <string name="camera_error_body">دوربین این دستگاه باز نشد. از گالری عکس اضافه کن.</string>
+    <string name="note_image_missing">عکس پیدا نشد</string>
+    <string name="note_image_desc">عکس: %1$s</string>
+    <string name="image_viewer_hint">با دو انگشت یا دو ضربه بزرگ‌نمایی کن</string>
+    <string name="image_viewer_close">بستن نمایش عکس</string>
 </resources>
