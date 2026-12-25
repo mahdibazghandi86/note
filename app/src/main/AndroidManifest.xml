@@ -4,7 +4,8 @@
 
     <!--
       No INTERNET permission and no storage permission. The only permissions are
-      local ones: CAMERA for in-app photos and RECORD_AUDIO for voice notes.
+      local ones: CAMERA for in-app photos and RECORD_AUDIO for voice notes and
+      offline speech-to-text dictation.
     -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

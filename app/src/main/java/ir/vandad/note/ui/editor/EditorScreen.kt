@@ -1,5 +1,7 @@
 package ir.vandad.note.ui.editor
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +43,7 @@ import androidx.compose.material.icons.rounded.FormatItalic
 import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Functions
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardVoice
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
@@ -62,6 +66,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -90,12 +96,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.vandad.note.NoteApplication
 import ir.vandad.note.R
+import ir.vandad.note.dictation.AndroidAudioInput
+import ir.vandad.note.dictation.AudioInput
+import ir.vandad.note.dictation.DetectedLanguage
+import ir.vandad.note.dictation.DictationLanguage
+import ir.vandad.note.dictation.DictationPhase
+import ir.vandad.note.dictation.DictationRunner
+import ir.vandad.note.dictation.DictationSession
+import ir.vandad.note.dictation.SherpaStreamingSpeechEngine
+import ir.vandad.note.dictation.StreamingSpeechEngine
 import ir.vandad.note.ui.photo.CameraCaptureDialog
 import ir.vandad.note.ui.photo.PhotoBusyDialog
 import ir.vandad.note.ui.photo.PhotoEditorDialog
@@ -110,6 +126,7 @@ import ir.vandad.note.ui.voice.VoiceRecordDialog
 import ir.vandad.note.ui.voice.VoiceRecorderEngine
 import ir.vandad.note.util.formatDateTime
 import ir.vandad.note.util.persianCount
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -154,6 +171,7 @@ fun EditorRoute(
         loadVoice = voiceLoader::load,
         onSaveVoice = viewModel::saveVoice,
         onDeleteVoiceAsset = viewModel::deleteVoiceAsset,
+        dictationEngineFactory = { app.dictationEngine },
     )
 }
 
@@ -174,6 +192,11 @@ fun EditorScreen(
     onDeleteVoiceAsset: suspend (String) -> Unit = {},
     voiceRecorderFactory: (() -> VoiceRecorderEngine)? = null,
     voicePlaybackFactory: VoicePlaybackFactory? = null,
+    dictationEngineFactory: (() -> StreamingSpeechEngine)? = null,
+    dictationAudioFactory: (() -> AudioInput)? = null,
+    initialDictationLanguage: DictationLanguage = DictationLanguage.AUTO,
+    dictationWorkerDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    dictationCallbackDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -233,10 +256,169 @@ fun EditorScreen(
     var searchOpen by remember(state.title) { mutableStateOf(false) }
     var query by remember(state.title) { mutableStateOf("") }
     var matchIndex by remember(state.title) { mutableIntStateOf(0) }
+    var dictationSession by remember { mutableStateOf<DictationSession?>(null) }
+    var dictationPhase by remember { mutableStateOf(DictationPhase.IDLE) }
+    var dictationLanguage by remember { mutableStateOf(initialDictationLanguage) }
+    var dictationPartial by remember { mutableStateOf("") }
+    var dictationDetected by remember { mutableStateOf<DetectedLanguage?>(null) }
+    var externalRevision by remember { mutableIntStateOf(0) }
     val placeholder = stringResource(R.string.editor_placeholder)
+    val dictationPermissionDenied = stringResource(R.string.dictation_permission_denied)
     val value = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
     val matches = remember(value.text, query) { findNoteMatches(value.text, query) }
     val safeMatchIndex = if (matches.isEmpty()) -1 else matchIndex.coerceIn(0, matches.lastIndex)
+    val dictationRunner = remember {
+        DictationRunner(
+            engineProvider = {
+                dictationEngineFactory?.invoke()
+                    ?: SherpaStreamingSpeechEngine(context.applicationContext)
+            },
+            audioProvider = { dictationAudioFactory?.invoke() ?: AndroidAudioInput() },
+            workerDispatcher = dictationWorkerDispatcher,
+            callbackDispatcher = dictationCallbackDispatcher,
+        )
+    }
+
+    fun currentEditorValue(): TextFieldValue = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
+
+    fun syncDictationPreview(session: DictationSession?) {
+        dictationPartial = session?.lastRawText.orEmpty()
+        dictationDetected = session?.detectedLanguage
+    }
+
+    /** Applies text that did not come from dictation (toolbar, photos, voices, search). */
+    fun applyExternalEditorChange(updated: TextFieldValue, requestFocus: Boolean = false) {
+        val session = dictationSession
+        if (session != null && !session.isFinished) {
+            session.onManualEditorChange(updated.text, updated.selection)
+            syncDictationPreview(session)
+        }
+        editorValue = updated
+        onTextChange(updated.text)
+        externalRevision += 1
+        if (requestFocus) {
+            focusToken += 1
+            focusRequest = EditorFocusRequest(updated.selection.min, focusToken)
+        }
+    }
+
+    // Local-dictation control functions are declared before the launcher below.
+    fun stopDictation() {
+        when (dictationPhase) {
+            DictationPhase.LOADING, DictationPhase.LISTENING -> {
+                dictationPhase = DictationPhase.STOPPING
+                dictationRunner.stop()
+            }
+
+            DictationPhase.ERROR -> dictationPhase = DictationPhase.IDLE
+            else -> Unit
+        }
+    }
+
+    fun beginDictation() {
+        if (dictationPhase == DictationPhase.LOADING ||
+            dictationPhase == DictationPhase.LISTENING ||
+            dictationPhase == DictationPhase.STOPPING
+        ) {
+            return
+        }
+        val current = currentEditorValue()
+        val session = DictationSession(current.text, current.selection, dictationLanguage)
+        dictationSession = session
+        dictationPartial = ""
+        dictationDetected = null
+        dictationPhase = DictationPhase.LOADING
+        // Make sure an editable block is active and the keyboard/caret is ready.
+        focusToken += 1
+        focusRequest = EditorFocusRequest(current.selection.min, focusToken)
+        dictationRunner.start(
+            scope = scope,
+            onUpdate = { update ->
+                val active = dictationSession
+                if (active === session) {
+                    val updated = active.onSpeechUpdate(update, currentEditorValue())
+                    if (updated != null) {
+                        editorValue = updated
+                        onTextChange(updated.text)
+                        externalRevision += 1
+                    }
+                    dictationPartial = active.lastRawText
+                    dictationDetected = active.detectedLanguage
+                }
+            },
+            onPhase = { phase ->
+                when (phase) {
+                    DictationPhase.LOADING -> dictationPhase = DictationPhase.LOADING
+                    DictationPhase.LISTENING -> dictationPhase = DictationPhase.LISTENING
+                    DictationPhase.ERROR -> if (dictationSession === session) {
+                        session.finish()
+                        dictationSession = null
+                        syncDictationPreview(null)
+                        dictationPhase = DictationPhase.ERROR
+                    }
+
+                    DictationPhase.IDLE -> if (dictationSession === session) {
+                        session.finish()
+                        dictationSession = null
+                        syncDictationPreview(null)
+                        dictationPhase = DictationPhase.IDLE
+                        onSave()
+                    }
+
+                    DictationPhase.STOPPING -> dictationPhase = DictationPhase.STOPPING
+                }
+            },
+        )
+    }
+
+    fun selectDictationLanguage(mode: DictationLanguage) {
+        dictationLanguage = mode
+        val session = dictationSession
+        if (session != null && !session.isFinished) {
+            session.setLanguage(mode)
+            syncDictationPreview(session)
+        }
+    }
+
+    val recordPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            beginDictation()
+        } else {
+            scope.launch { snackbarHostState.showSnackbar(dictationPermissionDenied) }
+        }
+    }
+
+    fun onDictateClick() {
+        if (dictationPhase == DictationPhase.LOADING || dictationPhase == DictationPhase.LISTENING) {
+            stopDictation()
+            return
+        }
+        if (dictationPhase == DictationPhase.STOPPING) return
+        if (dictationPhase == DictationPhase.ERROR) dictationPhase = DictationPhase.IDLE
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            beginDictation()
+        } else {
+            runCatching { recordPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+                .onFailure { scope.launch { snackbarHostState.showSnackbar(dictationPermissionDenied) } }
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, dictationRunner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) stopDictation()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            dictationRunner.stop()
+            dictationSession?.finish()
+        }
+    }
 
     fun addEditedPhoto(edited: Bitmap) {
         photoBusyLabel = photoSavingLabel
@@ -246,8 +428,7 @@ fun EditorScreen(
             if (savedPath != null) {
                 val current = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
                 val updated = insertImageMarkdown(current.text, current.selection, savedPath, imageAlt)
-                editorValue = updated
-                onTextChange(updated.text)
+                applyExternalEditorChange(updated)
             } else {
                 snackbarHostState.showSnackbar(photoSaveError)
             }
@@ -266,8 +447,7 @@ fun EditorScreen(
                 when (target) {
                     VoiceRecordTarget.Insert -> {
                         val updated = insertVoiceMarkdown(current.text, current.selection, savedPath)
-                        editorValue = updated
-                        onTextChange(updated.text)
+                        applyExternalEditorChange(updated)
                     }
 
                     is VoiceRecordTarget.Replace -> {
@@ -275,13 +455,11 @@ fun EditorScreen(
                         val newText = replaceVoiceMarkdown(current.text, oldPath, savedPath)
                         if (newText != null) {
                             val caret = voiceLineEndOffset(newText, savedPath)
-                            editorValue = TextFieldValue(newText, TextRange(caret))
-                            onTextChange(newText)
+                            applyExternalEditorChange(TextFieldValue(newText, TextRange(caret)))
                             if (!containsVoiceReference(newText, oldPath)) onDeleteVoiceAsset(oldPath)
                         } else {
                             val updated = insertVoiceMarkdown(current.text, current.selection, savedPath)
-                            editorValue = updated
-                            onTextChange(updated.text)
+                            applyExternalEditorChange(updated)
                             if (!containsVoiceReference(updated.text, oldPath)) onDeleteVoiceAsset(oldPath)
                         }
                     }
@@ -296,8 +474,7 @@ fun EditorScreen(
         val updated = removeVoiceMarkdown(current.text, voice.path)
         if (updated == current.text) return
         val caret = current.selection.min.coerceIn(0, updated.length)
-        editorValue = TextFieldValue(updated, TextRange(caret))
-        onTextChange(updated)
+        applyExternalEditorChange(TextFieldValue(updated, TextRange(caret)))
         if (!containsVoiceReference(updated, voice.path)) {
             scope.launch { onDeleteVoiceAsset(voice.path) }
         }
@@ -307,15 +484,15 @@ fun EditorScreen(
         val current = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
         val updated = setVoiceLabelMarkdown(current.text, voice.path, label) ?: return
         val caret = current.selection.min.coerceIn(0, updated.length)
-        editorValue = TextFieldValue(updated, TextRange(caret))
-        onTextChange(updated)
+        applyExternalEditorChange(TextFieldValue(updated, TextRange(caret)))
     }
 
     fun jumpToMatch(target: Int) {
         val match = matches.getOrNull(target) ?: return
-        editorValue = TextFieldValue(value.text, TextRange(match.start, match.end))
-        focusToken += 1
-        focusRequest = EditorFocusRequest(match.start, focusToken)
+        applyExternalEditorChange(
+            TextFieldValue(value.text, TextRange(match.start, match.end)),
+            requestFocus = true,
+        )
     }
 
     fun moveMatch(delta: Int) {
@@ -335,6 +512,11 @@ fun EditorScreen(
                 navigationIcon = {
                     IconButton(
                         onClick = {
+                            if (dictationPhase == DictationPhase.LOADING || dictationPhase == DictationPhase.LISTENING) {
+                                dictationPhase = DictationPhase.STOPPING
+                                dictationRunner.stop()
+                            }
+                            dictationSession?.finish()
                             onSave()
                             onBack()
                         },
@@ -363,10 +545,12 @@ fun EditorScreen(
                 actions = {
                     IconButton(
                         onClick = {
+                            if (!searchOpen) stopDictation()
                             searchOpen = !searchOpen
                             if (!searchOpen) {
                                 query = ""
                                 matchIndex = 0
+                                externalRevision += 1
                             }
                         },
                     ) {
@@ -378,6 +562,7 @@ fun EditorScreen(
                     }
                     IconButton(
                         onClick = {
+                            stopDictation()
                             mode = if (mode == EditorMode.LIVE) EditorMode.SOURCE else EditorMode.LIVE
                             focusRequest = null
                         },
@@ -480,6 +665,11 @@ fun EditorScreen(
                         Spacer(Modifier.height(10.dp))
                         val onEditorChange: (TextFieldValue) -> Unit = { newValue ->
                             editorValue = newValue
+                            val session = dictationSession
+                            if (session != null && !session.isFinished) {
+                                session.onManualEditorChange(newValue.text, newValue.selection)
+                                syncDictationPreview(session)
+                            }
                             onTextChange(newValue.text)
                         }
                         CompositionLocalProvider(
@@ -495,6 +685,7 @@ fun EditorScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     placeholder = placeholder,
                                     focusRequest = focusRequest,
+                                    externalRevision = externalRevision,
                                     loadImage = loadImage,
                                     onImageClick = { imageBlock, bitmap ->
                                         viewer = NoteImageViewerState(
@@ -524,22 +715,37 @@ fun EditorScreen(
                         }
                         Spacer(Modifier.height(28.dp))
                     }
+                    if (dictationPhase != DictationPhase.IDLE) {
+                        DictationPanel(
+                            phase = dictationPhase,
+                            language = dictationLanguage,
+                            detected = dictationDetected,
+                            partial = dictationPartial,
+                            onSelectLanguage = { mode -> selectDictationLanguage(mode) },
+                            onStop = { stopDictation() },
+                        )
+                    }
                     FormattingBar(
                         onAction = { action ->
                             val updated = applyMarkup(value, action)
-                            editorValue = updated
-                            onTextChange(updated.text)
-                            focusToken += 1
-                            focusRequest = EditorFocusRequest(updated.selection.min, focusToken)
+                            applyExternalEditorChange(updated, requestFocus = true)
                         },
                         onAddPhoto = {
+                            stopDictation()
                             focusManager.clearFocus()
                             showPhotoSource = true
                         },
                         onAddVoice = {
+                            stopDictation()
                             focusManager.clearFocus()
                             voiceTarget = VoiceRecordTarget.Insert
                         },
+                        dictationActive = dictationPhase == DictationPhase.LOADING ||
+                            dictationPhase == DictationPhase.LISTENING ||
+                            dictationPhase == DictationPhase.STOPPING,
+                        dictationBusy = dictationPhase == DictationPhase.LOADING ||
+                            dictationPhase == DictationPhase.STOPPING,
+                        onDictate = { onDictateClick() },
                     )
                 }
             }
@@ -827,6 +1033,9 @@ private fun FormattingBar(
     onAction: (MarkupAction) -> Unit,
     onAddPhoto: () -> Unit,
     onAddVoice: () -> Unit,
+    dictationActive: Boolean,
+    dictationBusy: Boolean,
+    onDictate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colorScheme = MaterialTheme.colorScheme
@@ -840,11 +1049,53 @@ private fun FormattingBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    .padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Pinned next to the keyboard so live dictation is always one tap away.
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (dictationActive) colorScheme.primary.copy(alpha = 0.16f) else Color.Transparent,
+                        )
+                        .clickable(onClick = onDictate)
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                        .testTag("fmt-dictate"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (dictationBusy) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(16.dp),
+                            color = colorScheme.primary,
+                            strokeWidth = 2.dp,
+                        )
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.KeyboardVoice,
+                            contentDescription = null,
+                            tint = if (dictationActive) colorScheme.primary else colors.muted,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.fmt_dictate),
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = if (dictationActive) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
+                        color = if (dictationActive) colorScheme.primary else colorScheme.onSurface,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 toolbarItems.forEach { item ->
                     FormattingButton(item = item, onClick = { onAction(item.action) })
                 }
@@ -891,6 +1142,7 @@ private fun FormattingBar(
                         style = MaterialTheme.typography.labelMedium,
                         color = colorScheme.onSurface,
                     )
+                }
                 }
             }
         }

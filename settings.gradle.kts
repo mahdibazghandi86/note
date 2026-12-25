@@ -17,6 +17,8 @@ dependencyResolutionManagement {
         maven { url = uri("https://maven.aliyun.com/repository/google") }
         google()
         mavenCentral()
+        // sherpa-onnx Android AAR (offline speech recognition, Apache-2.0).
+        maven { url = uri("https://jitpack.io") }
     }
 }
 

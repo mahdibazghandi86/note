@@ -70,6 +70,7 @@ fun ObsidianEditor(
     modifier: Modifier = Modifier,
     placeholder: String = "",
     focusRequest: EditorFocusRequest? = null,
+    externalRevision: Int = 0,
     loadImage: suspend (String) -> ImageBitmap? = { null },
     onImageClick: (NoteImageBlock, ImageBitmap) -> Unit = { _, _ -> },
     loadVoice: suspend (String) -> NoteVoiceData? = { null },
@@ -134,6 +135,21 @@ fun ObsidianEditor(
             onValueChange(TextFieldValue(currentText, cursor))
         }
         active = ActiveBlock(block.start, block.end, nextToken(), block.kind)
+    }
+
+    // Live dictation (and other external edits) change the text under the active block.
+    // Re-locate that block's boundaries without replacing the field, so focus and the
+    // keyboard stay intact and the caret keeps its place inside the new text.
+    LaunchedEffect(externalRevision) {
+        if (externalRevision == 0) return@LaunchedEffect
+        val currentActive = active ?: return@LaunchedEffect
+        if (safeActive == null) return@LaunchedEffect
+        val currentText = value.text
+        val blocks = splitMarkdownBlocks(currentText)
+        val caret = value.selection.max.coerceIn(0, currentText.length)
+        val index = blockIndexForOffset(blocks, caret, currentText.length)
+        val block = blocks.getOrNull(index) ?: return@LaunchedEffect
+        active = currentActive.copy(start = block.start, end = block.end, kind = block.kind)
     }
 
     LatexMathPlugin {

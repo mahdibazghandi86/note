@@ -123,6 +123,23 @@
     <!-- Photos and camera -->
     <string name="action_close">بستن</string>
     <string name="fmt_image">عکس</string>
+    <string name="fmt_dictate">صدا به متن</string>
+    <string name="dictation_preparing">در حال آماده‌سازی مدل…</string>
+    <string name="dictation_listening">در حال شنیدن…</string>
+    <string name="dictation_stopping">در حال پایان…</string>
+    <string name="dictation_error_title">تبدیل صدا ممکن نشد</string>
+    <string name="dictation_error">مدل صدا به متن بارگذاری نشد یا میکروفون کار نکرد. دوباره تلاش کن.</string>
+    <string name="dictation_hint">بگو تا کلمه‌به‌کلمه در محل نشانگر نوشته شود؛ می‌توانی هم‌زمان با کیبورد هم تایپ کنی و نقطه و Enter بزنی.</string>
+    <string name="dictation_language">زبان:</string>
+    <string name="dictation_lang_auto">خودکار</string>
+    <string name="dictation_lang_fa">فارسی</string>
+    <string name="dictation_lang_en">English</string>
+    <string name="dictation_detected_fa">شناسایی: فارسی</string>
+    <string name="dictation_detected_en">شناسایی: English</string>
+    <string name="dictation_local_only">آفلاین و روی همین گوشی</string>
+    <string name="dictation_stop">پایان</string>
+    <string name="dictation_close">بستن</string>
+    <string name="dictation_permission_denied">برای صدا به متن، اجازهٔ میکروفون لازم است.</string>
     <string name="image_alt_default">عکس</string>
     <string name="photo_source_title">افزودن عکس</string>
     <string name="photo_source_camera_title">گرفتن عکس</string>

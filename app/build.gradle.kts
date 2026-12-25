@@ -13,9 +13,13 @@ android {
         applicationId = "ir.vandad.note"
         minSdk = 26
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.7.0"
+        versionCode = 8
+        versionName = "0.8.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        ndk {
+            // The offline speech engine ships native libraries for these ABIs.
+            abiFilters += listOf("arm64-v8a", "x86_64")
+        }
     }
 
     buildTypes {
@@ -42,6 +46,11 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    androidResources {
+        // Keep the bundled speech model uncompressed for fast, direct asset access.
+        noCompress += listOf("onnx")
     }
 
     testOptions {
@@ -111,6 +120,9 @@ dependencies {
     // Offline PDF generation (vector PDF with custom Vazirmatn font). No network use.
     implementation("io.github.conamobiledev:pdfkmp-android:1.3.2")
     implementation("androidx.startup:startup-runtime:1.2.0")
+
+    // Offline streaming speech recognition (sherpa-onnx, Apache-2.0). No network use.
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.4")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

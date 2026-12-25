@@ -19,7 +19,7 @@
 | ویرایشگر | ویرایشگر بلوکی اختصاصی روی Compose + رندر با Enriched Markdown + RaTeX | بله | ~چند MB + کتابخانه‌ها | نیاز به تست راست‌به‌چپ و کشیدن نیم‌فاصله |
 | فرمول ریاضی | RaTeX (موتور بومی، فونت‌های KaTeX) | بله | درون Enriched Markdown `:math` | فرمول مستقل از زبان |
 | جدول | بلوک جدول اختصاصی + GFM | بله | — | ستون‌ها راست‌به‌چپ |
-| صدا به متن (لحظه‌ای) | sherpa-onnx + مدل Shenava Rizeh v1.6 (فارسی + انگلیسی)، **داخل APK** (از لحظه نصب آفلاین) | بله | موتور ~7 MB (arm64) + مدل int8 ~70 MB (یا int4 ~48 MB) | بله، مخصوص فارسی |
+| صدا به متن (لحظه‌ای) | sherpa-onnx + مدل Shenava Rizeh v1.6 (فارسی + انگلیسی)، **داخل APK** (از لحظه نصب آفلاین) | بله | موتور ~۳۷ MB خام برای arm64 + مدل int8 ~۶۵ MB (مدل GPL-3.0-or-later؛ بخش ۳٫۶) | بله، مخصوص فارسی |
 | صدا به متن (کیفیت بالا، دسته‌ای) | whisper.cpp + مدل‌های فارسی مثل Nava یا givia turbo؛ **فقط با دانلود اختیاری داخل برنامه** | بله | مدل q5 حدود ۵۷۰–۶۲۰ MB؛ small ~۴۶۶ MB | بله، با fine-tune فارسی |
 | جایگزین سبک | Vosk فارسی | بله | ~۵۳ MB | ضعیف‌تر از Shenava/Whisper |
 | مکمل آنلاین | ندارد (حذف شد؛ اپ ۱۰۰٪ آفلاین) | — | — | — |
@@ -157,10 +157,10 @@ Divider, Frontmatter
 **موتور اصلی آفلاین: sherpa-onnx + Shenava Rizeh v1.6**
 
 - `sherpa-onnx` (Apache-2.0، k2-fsa): موتور آفلاین با API کاتلین/اندروید، شامل ASR، VAD (Silero)، و ... . حجم کتابخانه بومی runtime طبق مستندات sherpa حدود ۷٫۲ MB (که `libonnxruntime.so` حدود ۵٫۸ MB آن است). برای arm64 کافی است (و در صورت نیاز x86_64 برای شبیه‌ساز).
-- مدل **Shenava Rizeh v1.6** (Reza2kn، ۶۰ میلیون پارامتر، Zipformer2 RNN-T، **فارسی + انگلیسی**، Apache-2.0): خروجی رسمی sherpa-onnx. حجم‌ها: int8 حدود ۷۰ MB (encoder 68 + decoder 1 + joiner 1)، int4 حدود ۴۸ MB (encoder 46)، fp32 حدود ۲۴۵ MB. نسخه streaming هم دارد (chunk ۳۲۰ms). بدون LM نمره Triple Threat حدود ۴٫۲۰ (آفلاین) و ۵٫۲۵ (استریم)؛ خیلی خوب برای دیکته.
+- مدل **Shenava Rizeh v1.6** (Reza2kn، ۶۰ میلیون پارامتر، Zipformer2 RNN-T، **فارسی + انگلیسی**): خروجی رسمی sherpa-onnx. حجم‌ها: int8 حدود ۷۰ MB (encoder 68 + decoder 1 + joiner 1)، int4 حدود ۴۸ MB (encoder 46)، fp32 حدود ۲۴۵ MB. نسخه streaming هم دارد (chunk ۳۲۰ms). بدون LM نمره Triple Threat حدود ۴٫۲۰ (آفلاین) و ۵٫۲۵ (استریم)؛ خیلی خوب برای دیکته. **تصحیح مجوز (قدم ۸):** در این سند قبلاً Apache-2.0 نوشته شده بود، ولی کارت مدل HuggingFace و فایل `LICENSE` دانلودشده رسماً **GPL-3.0-or-later** هستند. طبق درخواست صریح کاربر برای قدم ۸ همین مدل با ذکر این مغایرت استفاده شد و `LICENSE` کنار مدل در assets قرار گرفت؛ برای انتشار عمومی باید تعهدات GPL رعایت شود.
 - **داخل APK (تصمیم ۲)**: مدل لحظه‌ای Shenava Rizeh v1.6 همراه APK است تا از لحظه نصب آفلاین کار کند.
 - **نکته مهم**: نسخه Shenava Rizeh v1.6 تازه است (۲۰۲۶). باید روی گوشی مهدی از نظر دقت فارسی، سرعت (RTF)، مصرف رم و گرم شدن تست شود.
-- **Goftar / tinyasr** (مدل ۳۴ MB فارسی+انگلیسی، خیلی سریع، ~۴۸ برابر زمان واقعی روی Galaxy Z Fold7): از نظر فنی جذاب است، **ولی مجوز tinyasr و مدل‌هایش GPL-3.0 است**. طبق تصمیم ۳ استفاده **نمی‌شود**؛ sherpa-onnx و مدل Apache-2.0 می‌مانند.
+- **Goftar / tinyasr** (مدل ۳۴ MB فارسی+انگلیسی، خیلی سریع، ~۴۸ برابر زمان واقعی روی Galaxy Z Fold7): از نظر فنی جذاب است، **ولی مجوز tinyasr و مدل‌هایش GPL-3.0 است**. طبق تصمیم ۳ استفاده **نمی‌شود**. مدل Shenava Rizeh v1.6 که در قدم ۸ استفاده شد هم در واقع GPL-3.0-or-later است (بخش بالا) و فقط به‌خاطر درخواست صریح کاربر با ثبت مغایرت انتخاب شد؛ کتابخانهٔ sherpa-onnx Apache-2.0 است.
 
 **موتور کیفیت بالا (آفلاین، دسته‌ای): whisper.cpp**
 
@@ -288,7 +288,7 @@ Divider, Frontmatter
 | ویرایشگر (حالت منبع) | Sora Editor یا BasicTextField | Rosemoe | LGPL-2.1 (Sora) | ~۱–۲ MB | رنگ‌آمیزی نحوی؛ برای شروع BasicTextField کافی است |
 | دوربین | CameraX | AndroidX | Apache-2.0 | ~۲–۳ MB | استاندارد، ساده |
 | اسکن و فیلتر | بومی C++/JNI + Android Bitmap/Canvas | کد خودمان | — | ~۱–۳ MB | بدون OpenCV سنگین؛ کنترل کامل |
-| صدا به متن لحظه‌ای | sherpa-onnx + Shenava Rizeh v1.6 | k2-fsa / Reza2kn | Apache-2.0 | ~۷ MB موتور + ۴۸–۷۰ MB مدل | فارسی+انگلیسی، آفلاین، استریم |
+| صدا به متن لحظه‌ای | sherpa-onnx + Shenava Rizeh v1.6 | k2-fsa / Reza2kn | sherpa-onnx: Apache-2.0؛ مدل: GPL-3.0-or-later (مغایرت ثبت‌شده در قدم ۸) | ~۳۷ MB موتور خام (arm64) + ~۶۵ MB مدل int8 | فارسی+انگلیسی، آفلاین، استریم |
 | صدا به متن دقیق | whisper.cpp + Nava/givia | ggml-org / Nimruz / givia | MIT + مدل CC-BY-4.0/... | ~۱–۳ MB کد + ۵۳۶–۸۷۴ MB مدل | کیفیت بالای فارسی روی فایل |
 | VAD | Silero VAD v5 (داخل sherpa-onnx) | snakers4 | MIT | ~۲٫۲ MB | سبک و دقیق |
 | ضبط/پخش ویس | MediaRecorder + Media3 ExoPlayer | AndroidX Media3 | Apache-2.0 | ~۲–۴ MB | پخش مطمئن پس‌زمینه |
