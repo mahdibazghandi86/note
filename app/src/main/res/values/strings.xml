@@ -154,4 +154,26 @@
     <string name="note_image_desc">عکس: %1$s</string>
     <string name="image_viewer_hint">با دو انگشت یا دو ضربه بزرگ‌نمایی کن</string>
     <string name="image_viewer_close">بستن نمایش عکس</string>
+
+    <!-- Smart scanner -->
+    <string name="photo_source_scan_title">اسکن هوشمند</string>
+    <string name="photo_source_scan_body">لبه‌های برگه یا تخته خودکار پیدا و صاف می‌شوند</string>
+    <string name="scan_source_title">اسکن هوشمند</string>
+    <string name="scan_source_camera_title">گرفتن عکس برای اسکن</string>
+    <string name="scan_source_camera_body">از برگه یا تخته عکس بگیر تا لبه‌ها خودکار پیدا شوند</string>
+    <string name="scan_source_gallery_title">انتخاب عکس از گالری</string>
+    <string name="scan_source_gallery_body">عکس موجود را برای صاف کردن و حذف سایه انتخاب کن</string>
+    <string name="scanner_title">اسکن هوشمند</string>
+    <string name="scanner_apply">افزودن به جزوه</string>
+    <string name="scanner_original_desc">عکس اصلی با کادر لبه‌ها</string>
+    <string name="scanner_preview_desc">پیش‌نمایش اصلاح‌شده</string>
+    <string name="scanner_preview_label">پیش‌نمایش اصلاح‌شده</string>
+    <string name="scanner_detecting">در حال پیدا کردن لبه‌ها…</string>
+    <string name="scanner_detected">لبه‌ها پیدا شد</string>
+    <string name="scanner_not_detected">لبه‌ای پیدا نشد؛ گوشه‌ها را خودت بکش</string>
+    <string name="scanner_auto_detect">لبه‌یاب خودکار</string>
+    <string name="scanner_rotate">چرخش ۹۰°</string>
+    <string name="scanner_shadows">حذف سایه</string>
+    <string name="scanner_enhance">بهبود نور</string>
+    <string name="scanner_hint">گوشه‌های کادر را روی چهار گوشهٔ برگه بکش؛ خروجی خودکار صاف می‌شود.</string>
 </resources>

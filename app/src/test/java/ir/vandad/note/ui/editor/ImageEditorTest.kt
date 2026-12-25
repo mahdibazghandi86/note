@@ -187,7 +187,33 @@ class ImageEditorTest {
         composeRule.onNodeWithTag("photo-source-dialog").assertExists()
         composeRule.onNodeWithTag("photo-source-camera").assertIsDisplayed()
         composeRule.onNodeWithTag("photo-source-gallery").assertIsDisplayed()
-        composeRule.onNodeWithTag("photo-source-camera").assertExists()
+        composeRule.onNodeWithTag("photo-source-scan").assertExists()
+    }
+
+    @Test
+    fun smartScanRowOpensScanSourceDialogWithCameraAndGallery() {
+        composeRule.setContent {
+            NoteTheme(mode = ThemeMode.DARK) {
+                EditorScreen(
+                    state = EditorUiState(
+                        loading = false,
+                        title = "جزوه",
+                        text = "متن",
+                        updatedAt = 1_700_000_000_000L,
+                    ),
+                    onBack = {},
+                    onTextChange = {},
+                    onSave = {},
+                )
+            }
+        }
+        composeRule.onNodeWithTag("fmt-image").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("photo-source-scan").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("scan-source-dialog").assertExists()
+        composeRule.onNodeWithTag("scan-source-camera").assertIsDisplayed()
+        composeRule.onNodeWithTag("scan-source-gallery").assertIsDisplayed()
     }
 
     @Test

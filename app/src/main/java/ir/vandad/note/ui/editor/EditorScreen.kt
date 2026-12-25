@@ -100,6 +100,8 @@ import ir.vandad.note.ui.photo.PhotoBusyDialog
 import ir.vandad.note.ui.photo.PhotoEditorDialog
 import ir.vandad.note.ui.photo.PhotoProcessor
 import ir.vandad.note.ui.photo.PhotoSourceDialog
+import ir.vandad.note.ui.photo.ScanSourceDialog
+import ir.vandad.note.ui.scanner.ScannerDialog
 import ir.vandad.note.ui.theme.NoteTheme
 import ir.vandad.note.util.formatDateTime
 import ir.vandad.note.util.persianCount
@@ -167,8 +169,11 @@ fun EditorScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showPhotoSource by remember { mutableStateOf(false) }
+    var showScanSource by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
+    var captureForScan by remember { mutableStateOf(false) }
     var photoToEdit by remember { mutableStateOf<Bitmap?>(null) }
+    var scannerSource by remember { mutableStateOf<Bitmap?>(null) }
     var photoBusyLabel by remember { mutableStateOf<String?>(null) }
     var viewer by remember { mutableStateOf<NoteImageViewerState?>(null) }
     val imageAlt = stringResource(R.string.image_alt_default)
@@ -180,6 +185,8 @@ fun EditorScreen(
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
+        val forScan = captureForScan
+        captureForScan = false
         if (uri != null) {
             scope.launch {
                 photoBusyLabel = photoLoadingLabel
@@ -193,7 +200,7 @@ fun EditorScreen(
                 }
                 photoBusyLabel = null
                 if (bitmap != null) {
-                    photoToEdit = bitmap
+                    if (forScan) scannerSource = bitmap else photoToEdit = bitmap
                 } else {
                     snackbarHostState.showSnackbar(photoGalleryError)
                 }
@@ -458,10 +465,12 @@ fun EditorScreen(
             onDismiss = { showPhotoSource = false },
             onCamera = {
                 showPhotoSource = false
+                captureForScan = false
                 showCamera = true
             },
             onGallery = {
                 showPhotoSource = false
+                captureForScan = false
                 runCatching {
                     galleryLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
@@ -470,21 +479,53 @@ fun EditorScreen(
                     scope.launch { snackbarHostState.showSnackbar(photoGalleryError) }
                 }
             },
+            onScan = {
+                showPhotoSource = false
+                showScanSource = true
+            },
+        )
+    }
+
+    if (showScanSource) {
+        ScanSourceDialog(
+            onDismiss = { showScanSource = false },
+            onCamera = {
+                showScanSource = false
+                captureForScan = true
+                showCamera = true
+            },
+            onGallery = {
+                showScanSource = false
+                captureForScan = true
+                runCatching {
+                    galleryLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                }.onFailure {
+                    captureForScan = false
+                    scope.launch { snackbarHostState.showSnackbar(photoGalleryError) }
+                }
+            },
         )
     }
 
     if (showCamera) {
         CameraCaptureDialog(
-            onDismiss = { showCamera = false },
+            onDismiss = {
+                showCamera = false
+                captureForScan = false
+            },
             onCaptured = { bitmap ->
                 showCamera = false
+                val forScan = captureForScan
+                captureForScan = false
                 scope.launch {
                     photoBusyLabel = photoLoadingLabel
                     val limited = withContext(Dispatchers.Default) {
                         PhotoProcessor.scaleToMax(bitmap, PhotoProcessor.MAX_DECODE_DIMENSION)
                     }
                     photoBusyLabel = null
-                    photoToEdit = limited
+                    if (forScan) scannerSource = limited else photoToEdit = limited
                 }
             },
         )
@@ -496,6 +537,17 @@ fun EditorScreen(
             onDismiss = { photoToEdit = null },
             onApply = { edited ->
                 photoToEdit = null
+                addEditedPhoto(edited)
+            },
+        )
+    }
+
+    scannerSource?.let { source ->
+        ScannerDialog(
+            source = source,
+            onDismiss = { scannerSource = null },
+            onApply = { edited ->
+                scannerSource = null
                 addEditedPhoto(edited)
             },
         )

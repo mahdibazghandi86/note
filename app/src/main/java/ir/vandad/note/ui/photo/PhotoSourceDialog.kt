@@ -15,6 +15,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ fun PhotoSourceDialog(
     onDismiss: () -> Unit,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
+    onScan: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -74,6 +76,71 @@ fun PhotoSourceDialog(
                     title = stringResource(R.string.photo_source_gallery_title),
                     body = stringResource(R.string.photo_source_gallery_body),
                     tag = "photo-source-gallery",
+                    onClick = onGallery,
+                )
+                PhotoSourceRow(
+                    icon = Icons.Rounded.DocumentScanner,
+                    title = stringResource(R.string.photo_source_scan_title),
+                    body = stringResource(R.string.photo_source_scan_body),
+                    tag = "photo-source-scan",
+                    onClick = onScan,
+                )
+                Spacer(Modifier.size(2.dp))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.muted,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Chooses the camera or the gallery as the input for the smart scanner. */
+@Composable
+fun ScanSourceDialog(
+    onDismiss: () -> Unit,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val colors = NoteTheme.colors
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp)
+                .testTag("scan-source-dialog"),
+            shape = RoundedCornerShape(26.dp),
+            color = colorScheme.surfaceContainerHigh,
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.scan_source_title),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 4.dp),
+                )
+                PhotoSourceRow(
+                    icon = Icons.Rounded.CameraAlt,
+                    title = stringResource(R.string.scan_source_camera_title),
+                    body = stringResource(R.string.scan_source_camera_body),
+                    tag = "scan-source-camera",
+                    onClick = onCamera,
+                )
+                PhotoSourceRow(
+                    icon = Icons.Rounded.PhotoLibrary,
+                    title = stringResource(R.string.scan_source_gallery_title),
+                    body = stringResource(R.string.scan_source_gallery_body),
+                    tag = "scan-source-gallery",
                     onClick = onGallery,
                 )
                 Spacer(Modifier.size(2.dp))
