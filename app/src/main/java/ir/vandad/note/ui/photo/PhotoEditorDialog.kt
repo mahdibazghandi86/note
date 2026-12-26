@@ -25,12 +25,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.TextSnippet
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -78,6 +80,7 @@ fun PhotoEditorDialog(
     source: Bitmap,
     onDismiss: () -> Unit,
     onApply: (Bitmap) -> Unit,
+    onOcr: ((Bitmap) -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -86,7 +89,7 @@ fun PhotoEditorDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        PhotoEditorContent(source = source, onDismiss = onDismiss, onApply = onApply)
+        PhotoEditorContent(source = source, onDismiss = onDismiss, onApply = onApply, onOcr = onOcr)
     }
 }
 
@@ -96,6 +99,7 @@ fun PhotoEditorContent(
     onDismiss: () -> Unit,
     onApply: (Bitmap) -> Unit,
     modifier: Modifier = Modifier,
+    onOcr: ((Bitmap) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -120,6 +124,19 @@ fun PhotoEditorContent(
     val closeLabel = stringResource(R.string.action_close)
     val previewLabel = stringResource(R.string.photo_editor_preview_desc)
     val cropHint = stringResource(R.string.photo_editor_crop_hint)
+
+    fun applyEdited(onResult: (Bitmap) -> Unit) {
+        if (applying) return
+        applying = true
+        val cropSnapshot = RectF(crop)
+        scope.launch {
+            val edited = withContext(Dispatchers.Default) {
+                PhotoProcessor.applyEdits(source, cropSnapshot, mode, brightness, contrast)
+            }
+            applying = false
+            onResult(edited)
+        }
+    }
 
     Surface(
         modifier = modifier
@@ -153,19 +170,33 @@ fun PhotoEditorContent(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (onOcr != null) {
+                        OutlinedButton(
+                            onClick = { applyEdited(onOcr) },
+                            enabled = !applying,
+                            shape = RoundedCornerShape(14.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, colors.border),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.onSurface),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .testTag("photo-editor-ocr"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.TextSnippet,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.ocr_button),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            )
+                        }
+                        Spacer(Modifier.width(6.dp))
+                    }
                     Button(
-                        onClick = {
-                            if (applying) return@Button
-                            applying = true
-                            val cropSnapshot = RectF(crop)
-                            scope.launch {
-                                val edited = withContext(Dispatchers.Default) {
-                                    PhotoProcessor.applyEdits(source, cropSnapshot, mode, brightness, contrast)
-                                }
-                                applying = false
-                                onApply(edited)
-                            }
-                        },
+                        onClick = { applyEdited(onApply) },
                         enabled = !applying,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(

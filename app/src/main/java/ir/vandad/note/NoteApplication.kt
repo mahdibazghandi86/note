@@ -1,8 +1,12 @@
 package ir.vandad.note
 
 import android.app.Application
+import ir.vandad.note.data.backup.VaultBackup
 import ir.vandad.note.dictation.SherpaStreamingSpeechEngine
 import ir.vandad.note.dictation.StreamingSpeechEngine
+import ir.vandad.note.ocr.OcrEngine
+import ir.vandad.note.ocr.OcrJobManager
+import ir.vandad.note.ocr.PpOcrEngine
 import ir.vandad.note.whisper.AndroidAudioDecoder
 import ir.vandad.note.whisper.WhisperCppEngine
 import ir.vandad.note.whisper.WhisperJobManager
@@ -21,8 +25,10 @@ import java.io.File
 
 /** Holds the app-wide vault, settings and local search index. */
 class NoteApplication : Application() {
+    private val vaultDir: File get() = File(filesDir, "vault")
+
     val vault: VaultStore by lazy {
-        VaultStore(File(filesDir, "vault")).also { it.ensureVault() }
+        VaultStore(vaultDir).also { it.ensureVault() }
     }
 
     val settings: SettingsStore by lazy { SettingsStore(this) }
@@ -62,5 +68,18 @@ class NoteApplication : Application() {
             workDirProvider = { File(cacheDir, "whisper_jobs") },
             notifier = WhisperServiceController(this),
         )
+    }
+
+    /** Offline PaddleOCR PP-OCRv5 engine with bundled Persian/English models. */
+    val ocrEngine: OcrEngine by lazy { PpOcrEngine(this) }
+
+    /** Single background OCR job shared by the three photo/text-recognition entry points. */
+    val ocrJobManager: OcrJobManager by lazy {
+        OcrJobManager(engineProvider = { ocrEngine })
+    }
+
+    /** Offline zip backup and restore of the whole vault through SAF. */
+    val vaultBackup: VaultBackup by lazy {
+        VaultBackup(vaultRoot = vaultDir, cacheDir = File(cacheDir, "backup"))
     }
 }

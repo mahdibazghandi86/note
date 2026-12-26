@@ -74,12 +74,31 @@ class ScannerDialogTest {
         source: Bitmap,
         onApply: (Bitmap) -> Unit,
         onDismiss: () -> Unit = {},
+        onOcr: ((Bitmap) -> Unit)? = null,
     ) {
         composeRule.setContent {
             NoteTheme(mode = ThemeMode.DARK) {
-                ScannerContent(source = source, onDismiss = onDismiss, onApply = onApply)
+                ScannerContent(source = source, onDismiss = onDismiss, onApply = onApply, onOcr = onOcr)
             }
         }
+    }
+
+    @Test
+    fun ocrButtonPassesThePerspectiveCorrectedScanToOcrCallback() {
+        val source = syntheticPage()
+        var ocr: Bitmap? = null
+        var applied = 0
+        showScanner(source, onApply = { applied += 1 }, onOcr = { ocr = it })
+        waitForDetectionAndPreview()
+        composeRule.onNodeWithTag("scanner-ocr").assertExists().performClick()
+        composeRule.waitUntil(timeoutMillis = 8_000) { ocr != null }
+
+        val bitmap = ocr!!
+        val expected = ScannerProcessor.processScan(source, ScannerProcessor.detectDocument(source).quad)
+        assertEquals(expected.width, bitmap.width)
+        assertEquals(expected.height, bitmap.height)
+        assertTrue(bitmap.width < source.width)
+        assertEquals(0, applied)
     }
 
     private fun waitForDetectionAndPreview() {

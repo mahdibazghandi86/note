@@ -51,12 +51,42 @@ class PhotoEditorDialogTest {
         source: Bitmap,
         onApply: (Bitmap) -> Unit,
         onDismiss: () -> Unit = {},
+        onOcr: ((Bitmap) -> Unit)? = null,
     ) {
         composeRule.setContent {
             NoteTheme(mode = ThemeMode.DARK) {
-                PhotoEditorContent(source = source, onDismiss = onDismiss, onApply = onApply)
+                PhotoEditorContent(source = source, onDismiss = onDismiss, onApply = onApply, onOcr = onOcr)
             }
         }
+    }
+
+    @Test
+    fun ocrButtonIsHiddenWithoutCallback() {
+        showEditor(sampleBitmap(), onApply = {})
+        composeRule.onNodeWithTag("photo-editor-ocr").assertDoesNotExist()
+    }
+
+    @Test
+    fun ocrButtonIsShownWithCallback() {
+        showEditor(sampleBitmap(), onApply = {}, onOcr = {})
+        composeRule.onNodeWithTag("photo-editor-ocr").assertExists()
+    }
+
+    @Test
+    fun ocrButtonAppliesEditedBitmapToOcrCallbackWithoutInsertingNormally() {
+        var ocr: Bitmap? = null
+        var applied = 0
+        showEditor(sampleBitmap(), onApply = { applied += 1 }, onOcr = { ocr = it })
+        composeRule.onNodeWithTag("photo-mode-grayscale").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("photo-editor-ocr").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) { ocr != null }
+        val bitmap = ocr!!
+        assertEquals(120, bitmap.width)
+        assertEquals(90, bitmap.height)
+        val color = bitmap.getPixel(20, 20)
+        assertEquals((color shr 16) and 0xFF, (color shr 8) and 0xFF)
+        assertEquals(0, applied)
     }
 
     @Test

@@ -63,11 +63,17 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.vandad.note.NoteApplication
 import ir.vandad.note.R
+import ir.vandad.note.data.backup.BackupDraft
+import ir.vandad.note.data.backup.BackupException
+import ir.vandad.note.data.backup.BackupSummary
 import ir.vandad.note.data.settings.SettingsStore
 import ir.vandad.note.data.settings.ThemeMode
 import ir.vandad.note.ui.theme.NoteTheme
 import ir.vandad.note.whisper.WhisperModelInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 @Composable
 fun SettingsRoute(onBack: () -> Unit) {
@@ -78,7 +84,17 @@ fun SettingsRoute(onBack: () -> Unit) {
     val whisperModel by app.whisperModelStore.model.collectAsStateWithLifecycle()
     val whisperInstalling by app.whisperModelStore.installing.collectAsStateWithLifecycle()
     var whisperError by remember { mutableStateOf<String?>(null) }
+    var backupBusy by remember { mutableStateOf<BackupBusy?>(null) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    var backupError by remember { mutableStateOf<String?>(null) }
+    var pendingBackup by remember { mutableStateOf<BackupDraft?>(null) }
+    var pendingRestore by remember { mutableStateOf<PendingRestore?>(null) }
     val installFailedMessage = stringResource(R.string.whisper_model_install_failed)
+    val backupSavedMessage = stringResource(R.string.backup_saved)
+    val backupCreateFailedMessage = stringResource(R.string.backup_failed)
+    val backupSaveFailedMessage = stringResource(R.string.backup_save_failed)
+    val restoreFailedMessage = stringResource(R.string.restore_failed)
+    val restoreSuccessMessage = stringResource(R.string.restore_success)
     val scope = rememberCoroutineScope()
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -88,6 +104,65 @@ fun SettingsRoute(onBack: () -> Unit) {
                 app.whisperModelStore.installFromUri(uri).onFailure {
                     whisperError = installFailedMessage
                 }
+            }
+        }
+    }
+    val backupSaver = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val draft = pendingBackup
+        pendingBackup = null
+        if (uri == null || draft == null) {
+            draft?.file?.delete()
+            backupBusy = null
+        } else {
+            backupBusy = BackupBusy.CREATING
+            scope.launch {
+                val saved = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val input = draft.file.inputStream()
+                        input.use { source ->
+                            val output = context.contentResolver.openOutputStream(uri)
+                                ?: error("Cannot open output")
+                            output.use { target -> source.copyTo(target, 1024 * 1024) }
+                        }
+                    }.isSuccess
+                }
+                draft.file.delete()
+                backupBusy = null
+                if (saved) {
+                    backupError = null
+                    backupMessage = backupSavedMessage
+                } else {
+                    backupError = backupSaveFailedMessage
+                }
+            }
+        }
+    }
+    val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            backupMessage = null
+            backupError = null
+            backupBusy = BackupBusy.RESTORING
+            scope.launch {
+                val inspected = withContext(Dispatchers.IO) {
+                    val cacheFile = app.vaultBackup.newRestoreCacheFile()
+                    runCatching {
+                        val input = context.contentResolver.openInputStream(uri) ?: error("Cannot open input")
+                        input.use { source ->
+                            cacheFile.outputStream().use { target -> source.copyTo(target, 1024 * 1024) }
+                        }
+                        val summary = app.vaultBackup.inspect(cacheFile)
+                        cacheFile to summary
+                    }.onFailure { cacheFile.delete() }
+                }
+                backupBusy = null
+                inspected.fold(
+                    onSuccess = { pair -> pendingRestore = PendingRestore(pair.first, pair.second) },
+                    onFailure = { error ->
+                        backupError = (error as? BackupException)?.message ?: restoreFailedMessage
+                    },
+                )
             }
         }
     }
@@ -117,7 +192,76 @@ fun SettingsRoute(onBack: () -> Unit) {
             app.whisperJobManager.cancel()
             app.whisperModelStore.delete()
         },
+        backupBusy = backupBusy,
+        backupMessage = backupMessage,
+        backupError = backupError,
+        onBackup = {
+            backupMessage = null
+            backupError = null
+            backupBusy = BackupBusy.CREATING
+            scope.launch {
+                val draftResult = withContext(Dispatchers.IO) {
+                    runCatching { app.vaultBackup.createBackupZip() }
+                }
+                draftResult.fold(
+                    onSuccess = { draft ->
+                        pendingBackup = draft
+                        backupBusy = BackupBusy.CREATING
+                        runCatching { backupSaver.launch(draft.fileName) }.onFailure {
+                            draft.file.delete()
+                            pendingBackup = null
+                            backupBusy = null
+                            backupError = backupCreateFailedMessage
+                        }
+                    },
+                    onFailure = { error ->
+                        backupBusy = null
+                        backupError = (error as? BackupException)?.message ?: backupCreateFailedMessage
+                    },
+                )
+            }
+        },
+        onRestore = {
+            backupMessage = null
+            backupError = null
+            runCatching { restorePicker.launch(arrayOf("*/*")) }
+                .onFailure { backupError = restoreFailedMessage }
+        },
     )
+
+    pendingRestore?.let { pending ->
+        RestoreBackupConfirmDialog(
+            summary = pending.summary,
+            onConfirm = {
+                pendingRestore = null
+                backupBusy = BackupBusy.RESTORING
+                backupMessage = null
+                backupError = null
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        runCatching { app.vaultBackup.restore(pending.file) }
+                    }
+                    pending.file.delete()
+                    result.fold(
+                        onSuccess = {
+                            app.vault.notifyVaultRestored()
+                            runCatching { app.searchIndex.rebuild(app.vault.allNotes()) }
+                            backupBusy = null
+                            backupMessage = restoreSuccessMessage
+                        },
+                        onFailure = { error ->
+                            backupBusy = null
+                            backupError = (error as? BackupException)?.message ?: restoreFailedMessage
+                        },
+                    )
+                }
+            },
+            onDismiss = {
+                pendingRestore = null
+                pending.file.delete()
+            },
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,6 +279,11 @@ fun SettingsScreen(
     whisperError: String? = null,
     onPickWhisperModel: () -> Unit = {},
     onDeleteWhisperModel: () -> Unit = {},
+    backupBusy: BackupBusy? = null,
+    backupMessage: String? = null,
+    backupError: String? = null,
+    onBackup: () -> Unit = {},
+    onRestore: () -> Unit = {},
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -262,6 +411,14 @@ fun SettingsScreen(
                 error = whisperError,
                 onPickModel = onPickWhisperModel,
                 onDeleteModel = onDeleteWhisperModel,
+            )
+
+            BackupSection(
+                busy = backupBusy,
+                message = backupMessage,
+                error = backupError,
+                onCreate = onBackup,
+                onRestore = onRestore,
             )
 
             SettingsSection(title = stringResource(R.string.settings_about_title)) {
@@ -471,3 +628,9 @@ private fun ScaleOption(
         }
     }
 }
+
+/** A picked backup zip waiting in the cache for the restore confirmation dialog. */
+private data class PendingRestore(
+    val file: File,
+    val summary: BackupSummary,
+)

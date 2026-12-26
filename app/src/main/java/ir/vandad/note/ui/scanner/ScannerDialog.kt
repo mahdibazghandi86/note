@@ -27,12 +27,14 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.RotateRight
+import androidx.compose.material.icons.rounded.TextSnippet
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,6 +82,7 @@ fun ScannerDialog(
     source: Bitmap,
     onDismiss: () -> Unit,
     onApply: (Bitmap) -> Unit,
+    onOcr: ((Bitmap) -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -88,7 +91,7 @@ fun ScannerDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        ScannerContent(source = source, onDismiss = onDismiss, onApply = onApply)
+        ScannerContent(source = source, onDismiss = onDismiss, onApply = onApply, onOcr = onOcr)
     }
 }
 
@@ -103,6 +106,7 @@ fun ScannerContent(
     onDismiss: () -> Unit,
     onApply: (Bitmap) -> Unit,
     modifier: Modifier = Modifier,
+    onOcr: ((Bitmap) -> Unit)? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -148,6 +152,29 @@ fun ScannerContent(
     val originalLabel = stringResource(R.string.scanner_original_desc)
     val previewLabel = stringResource(R.string.scanner_preview_desc)
 
+    fun applyScan(onResult: (Bitmap) -> Unit) {
+        if (applying) return
+        applying = true
+        val quadSnapshot = quad
+        val rotationSnapshot = rotation
+        val shadowsSnapshot = removeShadows
+        val enhanceSnapshot = enhance
+        scope.launch {
+            val result = withContext(Dispatchers.Default) {
+                ScannerProcessor.processScan(
+                    source = source,
+                    quad = quadSnapshot,
+                    rotationQuarterTurns = rotationSnapshot,
+                    removeShadows = shadowsSnapshot,
+                    enhance = enhanceSnapshot,
+                    maxOutputDimension = ScannerProcessor.MAX_OUTPUT_DIMENSION,
+                )
+            }
+            applying = false
+            onResult(result)
+        }
+    }
+
     Surface(
         modifier = modifier
             .fillMaxSize()
@@ -180,29 +207,33 @@ fun ScannerContent(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (onOcr != null) {
+                    OutlinedButton(
+                        onClick = { applyScan(onOcr) },
+                        enabled = !applying,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, colors.border),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.onSurface),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
+                        modifier = Modifier
+                            .heightIn(min = 44.dp)
+                            .testTag("scanner-ocr"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.TextSnippet,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.ocr_button),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
                 Button(
-                    onClick = {
-                        if (applying) return@Button
-                        applying = true
-                        val quadSnapshot = quad
-                        val rotationSnapshot = rotation
-                        val shadowsSnapshot = removeShadows
-                        val enhanceSnapshot = enhance
-                        scope.launch {
-                            val result = withContext(Dispatchers.Default) {
-                                ScannerProcessor.processScan(
-                                    source = source,
-                                    quad = quadSnapshot,
-                                    rotationQuarterTurns = rotationSnapshot,
-                                    removeShadows = shadowsSnapshot,
-                                    enhance = enhanceSnapshot,
-                                    maxOutputDimension = ScannerProcessor.MAX_OUTPUT_DIMENSION,
-                                )
-                            }
-                            applying = false
-                            onApply(result)
-                        }
-                    },
+                    onClick = { applyScan(onApply) },
                     enabled = !applying,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(

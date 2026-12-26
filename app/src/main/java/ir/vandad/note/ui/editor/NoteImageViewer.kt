@@ -6,13 +6,18 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.TextSnippet
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +56,7 @@ data class NoteImageViewerState(
 fun NoteImageViewerDialog(
     state: NoteImageViewerState,
     onDismiss: () -> Unit,
+    onOcr: (() -> Unit)? = null,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
@@ -59,7 +65,7 @@ fun NoteImageViewerDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        NoteImageViewerContent(state = state, onDismiss = onDismiss)
+        NoteImageViewerContent(state = state, onDismiss = onDismiss, onOcr = onOcr)
     }
 }
 
@@ -68,6 +74,7 @@ fun NoteImageViewerContent(
     state: NoteImageViewerState,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onOcr: (() -> Unit)? = null,
 ) {
     var scale by remember(state.path) { mutableStateOf(1f) }
     var offset by remember(state.path) { mutableStateOf(Offset.Zero) }
@@ -138,6 +145,33 @@ fun NoteImageViewerContent(
                         contentDescription = closeLabel,
                         tint = Color.White,
                     )
+                }
+                if (onOcr != null) {
+                    Spacer(Modifier.weight(1f))
+                    Surface(
+                        onClick = onOcr,
+                        modifier = Modifier.testTag("image-viewer-ocr"),
+                        shape = RoundedCornerShape(50),
+                        color = Color.Black.copy(alpha = 0.55f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.TextSnippet,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.ocr_button),
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White,
+                            )
+                        }
+                    }
                 }
             }
 

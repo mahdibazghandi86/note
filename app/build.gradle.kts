@@ -13,8 +13,8 @@ android {
         applicationId = "ir.vandad.note"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.9.0"
+        versionCode = 10
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk {
             // The offline speech engine ships native libraries for these ABIs.
@@ -131,6 +131,11 @@ dependencies {
     // Offline high-quality file transcription (whisper.cpp prebuilt AAR, MIT).
     // The model is not bundled; the user picks a GGML model with SAF. No network use.
     implementation("dev.ffmpegkit-maintained:whisper-android:1.0.0")
+
+    // ONNX Runtime Java bridge for offline PP-OCRv5 text recognition (MIT).
+    // Local slim AAR: it carries only the JNI bridge and reuses libonnxruntime.so
+    // from sherpa-onnx, so both native libraries are exactly the same 1.28.2 build.
+    implementation(files("libs/onnxruntime4j-1.28.2.aar"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

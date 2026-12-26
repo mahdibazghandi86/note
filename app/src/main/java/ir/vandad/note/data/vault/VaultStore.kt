@@ -1,6 +1,10 @@
 package ir.vandad.note.data.vault
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -30,12 +34,21 @@ import java.util.Locale
 class VaultStore(private val root: File) {
     private val coursesDir = File(root, "courses")
     private val mutex = Mutex()
+    private val _revision = MutableStateFlow(0)
+
+    /** Increases after a backup restore so course lists reload from disk. */
+    val revision: StateFlow<Int> = _revision.asStateFlow()
     private val collator: Collator = Collator.getInstance(Locale("fa")).apply {
         strength = Collator.PRIMARY
     }
 
     fun ensureVault() {
         coursesDir.mkdirs()
+    }
+
+    /** Called after the vault folder is replaced from a backup zip. */
+    fun notifyVaultRestored() {
+        _revision.update { it + 1 }
     }
 
     suspend fun listCourses(): List<Course> = locked {

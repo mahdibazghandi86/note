@@ -85,6 +85,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -116,6 +118,11 @@ import ir.vandad.note.dictation.DictationRunner
 import ir.vandad.note.dictation.DictationSession
 import ir.vandad.note.dictation.SherpaStreamingSpeechEngine
 import ir.vandad.note.dictation.StreamingSpeechEngine
+import ir.vandad.note.ocr.OcrJobManager
+import ir.vandad.note.ocr.OcrJobState
+import ir.vandad.note.ocr.OcrLanguage
+import ir.vandad.note.ocr.insertOcrTextIntoNote
+import ir.vandad.note.ui.ocr.OcrPreviewDialog
 import ir.vandad.note.ui.photo.CameraCaptureDialog
 import ir.vandad.note.ui.photo.PhotoBusyDialog
 import ir.vandad.note.ui.photo.PhotoEditorDialog
@@ -186,6 +193,7 @@ fun EditorRoute(
         dictationEngineFactory = { app.dictationEngine },
         whisperModelStore = app.whisperModelStore,
         whisperJobManager = app.whisperJobManager,
+        ocrJobManager = app.ocrJobManager,
     )
 }
 
@@ -214,6 +222,7 @@ fun EditorScreen(
     whisperModelStore: WhisperModelState? = null,
     whisperJobManager: WhisperJobManager? = null,
     whisperAudioPicker: ((onPicked: (Uri, String) -> Unit) -> Unit)? = null,
+    ocrJobManager: OcrJobManager? = null,
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val colors = NoteTheme.colors
@@ -226,6 +235,11 @@ fun EditorScreen(
     val fallbackWhisperJob = remember { MutableStateFlow<WhisperJobState>(WhisperJobState.Idle) }
     val whisperModel by (whisperModelStore?.model ?: fallbackWhisperModel).collectAsStateWithLifecycle()
     val whisperJobState by (whisperJobManager?.state ?: fallbackWhisperJob).collectAsStateWithLifecycle()
+    val fallbackOcrJob = remember { MutableStateFlow<OcrJobState>(OcrJobState.Idle) }
+    val ocrJobState by (ocrJobManager?.state ?: fallbackOcrJob).collectAsStateWithLifecycle()
+    var showOcr by remember { mutableStateOf(false) }
+    var ocrLanguage by remember { mutableStateOf(OcrLanguage.AUTO) }
+    var ocrSource by remember { mutableStateOf<Bitmap?>(null) }
     var showWhisper by remember { mutableStateOf(false) }
     var selectedWhisperUri by remember { mutableStateOf<Uri?>(null) }
     var selectedWhisperName by remember { mutableStateOf<String?>(null) }
@@ -462,6 +476,15 @@ fun EditorScreen(
         }
     }
 
+    fun beginOcr(bitmap: Bitmap) {
+        val manager = ocrJobManager ?: return
+        ocrSource = bitmap
+        ocrLanguage = OcrLanguage.AUTO
+        manager.clearFinished()
+        showOcr = true
+        manager.start(bitmap, ocrLanguage)
+    }
+
     fun addEditedPhoto(edited: Bitmap) {
         photoBusyLabel = photoSavingLabel
         scope.launch {
@@ -476,6 +499,35 @@ fun EditorScreen(
             }
             photoBusyLabel = null
         }
+    }
+
+    /** Saves the edited/scanned image as a block at the caret, then starts OCR on it. */
+    fun addPhotoAndStartOcr(edited: Bitmap) {
+        photoBusyLabel = photoSavingLabel
+        scope.launch {
+            val bytes = withContext(Dispatchers.Default) { PhotoProcessor.encodeJpeg(edited) }
+            val savedPath = if (bytes.isNotEmpty()) onSaveImage(bytes) else null
+            if (savedPath != null) {
+                val current = editorValue ?: TextFieldValue(state.text, TextRange(state.text.length))
+                val updated = insertImageMarkdown(current.text, current.selection, savedPath, imageAlt)
+                applyExternalEditorChange(updated)
+                photoBusyLabel = null
+                beginOcr(edited)
+            } else {
+                photoBusyLabel = null
+                snackbarHostState.showSnackbar(photoSaveError)
+            }
+        }
+    }
+
+    fun dismissOcrDialog() {
+        if (ocrJobState is OcrJobState.Working) {
+            ocrJobManager?.cancel()
+        } else {
+            ocrJobManager?.clearFinished()
+        }
+        showOcr = false
+        ocrSource = null
     }
 
     fun addVoiceRecording(target: VoiceRecordTarget, bytes: ByteArray, durationMs: Long) {
@@ -897,6 +949,14 @@ fun EditorScreen(
                 photoToEdit = null
                 addEditedPhoto(edited)
             },
+            onOcr = if (ocrJobManager != null) {
+                { edited ->
+                    photoToEdit = null
+                    addPhotoAndStartOcr(edited)
+                }
+            } else {
+                null
+            },
         )
     }
 
@@ -908,6 +968,14 @@ fun EditorScreen(
                 scannerSource = null
                 addEditedPhoto(edited)
             },
+            onOcr = if (ocrJobManager != null) {
+                { edited ->
+                    scannerSource = null
+                    addPhotoAndStartOcr(edited)
+                }
+            } else {
+                null
+            },
         )
     }
 
@@ -915,6 +983,42 @@ fun EditorScreen(
         NoteImageViewerDialog(
             state = currentViewer,
             onDismiss = { viewer = null },
+            onOcr = if (ocrJobManager != null) {
+                {
+                    viewer = null
+                    val bitmap = runCatching { currentViewer.image.asAndroidBitmap() }.getOrNull()
+                    if (bitmap != null) beginOcr(bitmap)
+                }
+            } else {
+                null
+            },
+        )
+    }
+
+    if (showOcr) {
+        OcrPreviewDialog(
+            state = ocrJobState,
+            language = ocrLanguage,
+            image = remember(ocrSource) { ocrSource?.asImageBitmap() },
+            onLanguageChange = { ocrLanguage = it },
+            onCancel = { ocrJobManager?.cancel() },
+            onRetry = {
+                val source = ocrSource
+                val manager = ocrJobManager
+                if (source != null && manager != null) {
+                    manager.clearFinished()
+                    manager.start(source, ocrLanguage)
+                }
+            },
+            onInsert = { text ->
+                val current = currentEditorValue()
+                applyExternalEditorChange(insertOcrTextIntoNote(current, text), requestFocus = true)
+                onSave()
+                ocrJobManager?.clearFinished()
+                showOcr = false
+                ocrSource = null
+            },
+            onDismiss = { dismissOcrDialog() },
         )
     }
 

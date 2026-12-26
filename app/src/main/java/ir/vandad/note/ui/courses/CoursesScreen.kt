@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,7 +85,13 @@ fun CoursesRoute(
     val viewModel: CoursesViewModel = viewModel(factory = CoursesViewModel.Factory)
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val themeMode by app.settings.themeMode.collectAsStateWithLifecycle()
+    val vaultRevision by app.vault.revision.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    // Reload immediately after a backup restore replaces the vault.
+    LaunchedEffect(vaultRevision) {
+        if (vaultRevision > 0) viewModel.refresh()
+    }
 
     // Refresh the list when coming back from a course (note counts and dates change).
     DisposableEffect(lifecycleOwner, viewModel) {

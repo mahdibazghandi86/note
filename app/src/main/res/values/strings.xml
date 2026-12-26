@@ -118,7 +118,7 @@
     <string name="settings_about_body">کاملاً آفلاین؛ بدون اینترنت، حساب کاربری یا سرویس آنلاین.</string>
     <string name="settings_version">نسخه %1$s</string>
     <string name="settings_offline_badge">آفلاین</string>
-    <string name="settings_licenses">کتابخانه‌ها: Enriched Markdown و RaTeX (MIT)، SQLite (مالکیت عمومی)</string>
+    <string name="settings_licenses">کتابخانه‌ها: Enriched Markdown و RaTeX (MIT)، SQLite (مالکیت عمومی)، PaddleOCR (Apache-2.0)، ONNX Runtime (MIT)</string>
 
     <!-- Photos and camera -->
     <string name="action_close">بستن</string>
@@ -295,4 +295,51 @@
     <string name="whisper_notification_channel_desc">نوار پیشرفت تبدیل فایل صوتی</string>
     <string name="whisper_notification_title">تبدیل ویس با کیفیت بالا</string>
     <string name="whisper_notification_finished">تبدیل تمام شد</string>
+
+    <!-- Offline OCR (step 10) -->
+    <string name="ocr_button">متن‌خوانی</string>
+    <string name="ocr_dialog_title">متن‌خوانی از عکس</string>
+    <string name="ocr_desc">متن فارسی و انگلیسی عکس را آفلاین استخراج کن؛ بعد از بررسی و ویرایش، متن در محل نشانگر جزوه درج می‌شود.</string>
+    <string name="ocr_image_preview_desc">پیش‌نمایش عکس برای متن‌خوانی</string>
+    <string name="ocr_language">زبان:</string>
+    <string name="ocr_percent">%1$s٪</string>
+    <string name="ocr_status_preparing">در حال آماده‌سازی عکس…</string>
+    <string name="ocr_status_loading">در حال بارگذاری مدل‌های متن‌خوانی…</string>
+    <string name="ocr_status_detecting">در حال پیدا کردن خطوط متن…</string>
+    <string name="ocr_status_recognizing">در حال خواندن متن…</string>
+    <string name="ocr_status_recognizing_count">در حال خواندن متن… %1$s از %2$s</string>
+    <string name="ocr_status_cancelling">در حال لغو…</string>
+    <string name="ocr_cancel">لغو متن‌خوانی</string>
+    <string name="ocr_cancelled">متن‌خوانی لغو شد.</string>
+    <string name="ocr_result_title">متن استخراج‌شده</string>
+    <string name="ocr_result_empty">متنی پیدا نشد.</string>
+    <string name="ocr_result_hint">متن را بررسی کن؛ اگر لازم بود ویرایش کن و بعد «درج در جزوه» را بزن.</string>
+    <string name="ocr_insert">درج در جزوه</string>
+    <string name="ocr_retry">متن‌خوانی دوباره</string>
+    <string name="ocr_close">بستن</string>
+    <string name="ocr_offline_hint">همه‌چیز آفلاین و روی همین گوشی انجام می‌شود؛ مدل‌های PaddleOCR PP-OCRv5 داخل اپ هستند.</string>
+    <string name="ocr_detected_fa">زبان: فارسی</string>
+    <string name="ocr_detected_en">زبان: English</string>
+    <string name="ocr_detected_mixed">زبان: فارسی + English</string>
+    <string name="ocr_detected_unknown">زبان: نامشخص</string>
+
+    <!-- Backup and restore (step 10) -->
+    <string name="settings_backup_section">پشتیبان‌گیری</string>
+    <string name="settings_backup_title">پشتیبان کامل والت</string>
+    <string name="settings_backup_hint">از همهٔ درس‌ها، جزوه‌ها، عکس‌ها و ویس‌ها یک فایل zip با تاریخ فارسی بساز و با حافظهٔ گوشی ذخیره کن.</string>
+    <string name="settings_backup_note">فایل zip شامل فایل‌های md، عکس‌ها، ویس‌ها و ساختار درس‌هاست. بازیابی فقط بعد از تأیید تو انجام می‌شود و لیست درس‌ها را تازه می‌کند.</string>
+    <string name="backup_create_button">پشتیبان‌گیری از همه جزوه‌ها</string>
+    <string name="backup_restore_button">بازیابی از پشتیبان</string>
+    <string name="backup_status_creating">در حال ساخت فایل پشتیبان…</string>
+    <string name="backup_status_restoring">در حال بازیابی پشتیبان…</string>
+    <string name="backup_saved">فایل پشتیبان در حافظه ذخیره شد.</string>
+    <string name="backup_failed">ساخت فایل پشتیبان ممکن نشد. دوباره تلاش کن.</string>
+    <string name="backup_save_failed">ذخیرهٔ فایل پشتیبان در حافظه ممکن نشد.</string>
+    <string name="restore_failed">خواندن یا بازیابی این پشتیبان ممکن نشد.</string>
+    <string name="restore_success">پشتیبان بازیابی شد و لیست درس‌ها تازه شد.</string>
+    <string name="restore_confirm_title">بازیابی از پشتیبان</string>
+    <string name="restore_confirm_body">همهٔ درس‌ها و جزوه‌های فعلی با محتوای این پشتیبان جایگزین می‌شوند. این کار برگشت‌پذیر نیست. مطمئنی؟</string>
+    <string name="restore_confirm_yes">بازیابی</string>
+    <string name="restore_summary_date">تاریخ پشتیبان: %1$s</string>
+    <string name="restore_summary_counts">شامل %1$s درس و %2$s جزوه</string>
 </resources>
